@@ -70,6 +70,14 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.2 — Fix doubled excl.acc.type text in FIP Formula (Excl) when FIP name has 'exl' typo (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: `_canonical_var_name` located pre-written exclusion text with `find('excl')`, so FIP names such as `LSLI_21025ff exl. acc. type:2` (typo `exl`) were not stripped and the mechanical suffix was appended after them (`…ffexl.acc.type:2excl.acc.type=2`). Now matches `exl` or `excl` (regex `exc?l`). | DONE | Reproduced from `excl bug/Q4_26 check changes 1.txt` (S654_00); now `LSLI_21025ffexcl.acc.type=2`. |
+| 2 | `tests/test_excl_canonical.py`: 5 tests (typo, correct spelling, ToM preserved, no pre-written text, single suffix in formula). | DONE | Run directly (no pytest). |
+| 3 | `version.py`: bump to `1.2.2`. | DONE | Logic suites 78/22/26/26 pass. |
+
 ### Docs — UAT plans regenerated at v1.2.1 (2026-12-11)
 
 | # | Change | Status | Notes |

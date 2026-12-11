@@ -45,10 +45,11 @@ def _canonical_var_name(var_name: str, types: list[str]) -> str:
         'excl.acc.type=' + ','.join(str(t) for t in sorted(types, key=int))
         if types else ''
     )
-    excl_pos = var_name.lower().find('excl')
-    if excl_pos != -1:
-        base = var_name[:excl_pos]
-        rest = var_name[excl_pos:]
+    # Pre-written text may be misspelt ('exl. acc. type:2'), so match 'exl' or 'excl'.
+    excl_match = re.search(r'exc?l', var_name, re.IGNORECASE)
+    if excl_match:
+        base = var_name[:excl_match.start()]
+        rest = var_name[excl_match.start():]
         tom_match = re.search(r'ToM|TOM', rest)
         tom_part = rest[tom_match.start():] if tom_match else ''
         return base + suffix + tom_part
