@@ -78,6 +78,12 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 2 | `tests/test_excl_canonical.py`: add tests for other misspellings (`ecxl`, `exlc`, `exc`, `ex l.`, upper case, `accType`, bare `acc.type`), legitimate endings not swallowed, and no-types stripping. | DONE | 8 tests pass. |
 | 3 | `version.py`: bump to `1.2.3`. | DONE | Logic suites 78/22/26/26 pass. |
 
+### Docs — UAT plans regenerated at v1.2.3 (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `docs/20261211 Fixture_UAT_v1.2.3 Test Plan_a.xlsx` + `docs/20261211 Full_Application_v1.2.3 Test Plan_a.xlsx`: generated with Internal_Use_Only label. | DONE | Docs-only — no version bump. |
+
 ### Docs — UAT plans regenerated at v1.2.2 (2026-12-11)
 
 | # | Change | Status | Notes |
