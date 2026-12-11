@@ -70,6 +70,20 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.3 — Tolerant recognition of misspelt pre-written exclusion text in FIP names (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: replace the `exc?l` search with a shared `_EXCL_TEXT_RE` used by both `_canonical_var_name` and `_build_excl_formula`. Matches an `ex`/`ecx`-style prefix (whitespace and case tolerant) plus `acc.type`, bare `acc.type`, or a bare prefix. The prefix must start with `ex`/`ecx`, so name endings such as `…LOBs` or `LEVEL_` are never swallowed. | DONE | Real Q4 file (100 X-Checks): no `type:` / `exl.` left in any FIP Formula (Excl). |
+| 2 | `tests/test_excl_canonical.py`: add tests for other misspellings (`ecxl`, `exlc`, `exc`, `ex l.`, upper case, `accType`, bare `acc.type`), legitimate endings not swallowed, and no-types stripping. | DONE | 8 tests pass. |
+| 3 | `version.py`: bump to `1.2.3`. | DONE | Logic suites 78/22/26/26 pass. |
+
+### Docs — UAT plans regenerated at v1.2.2 (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `docs/20261211 Fixture_UAT_v1.2.2 Test Plan_a.xlsx` + `docs/20261211 Full_Application_v1.2.2 Test Plan_a.xlsx`: generated with Internal_Use_Only label. | DONE | Docs-only — no version bump. |
+
 ### v1.2.2 — Fix doubled excl.acc.type text in FIP Formula (Excl) when FIP name has 'exl' typo (2026-12-11)
 
 | # | Change | Status | Notes |

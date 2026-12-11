@@ -30,6 +30,18 @@ _FORMULA_HEADER  = '|Formula String |'        # start of formula section
 _VAR_HEADER      = '|-Characteristic Sel Opt Attributes Node Characteristic From To |'  # start of variable section
 _FS_ACCT_BREAK   = '|-FS Account |'           # break between variable groups
 
+# Pre-written exclusion text in FIP variable names is hand-typed and unreliable
+# ('excl.acc.type:2', 'exl. acc. type:2', 'ex l.acc.type', ...). It is recognised by
+# its shape: an optional ex/ecx-style prefix followed by 'acc.type', or a bare
+# 'excl'-like prefix. The prefix must START with 'ex'/'ecx' so a legitimate name
+# ending (e.g. '...LOBs') is never swallowed.
+_EXCL_PREFIX = r'e\s*(?:c\s*x\s*l|x\s*l\s*c|x\s*(?:c\s*)?l|x\s*c)'
+_EXCL_TEXT_RE = re.compile(
+    rf'{_EXCL_PREFIX}\s*\.?\s*acc\s*\.?\s*type|acc\s*\.?\s*type|{_EXCL_PREFIX}',
+    re.IGNORECASE,
+)
+
+
 def _canonical_var_name(var_name: str, types: list[str]) -> str:
     """
     Returns the canonical form of a FIP variable name. The only excl notation
@@ -45,8 +57,7 @@ def _canonical_var_name(var_name: str, types: list[str]) -> str:
         'excl.acc.type=' + ','.join(str(t) for t in sorted(types, key=int))
         if types else ''
     )
-    # Pre-written text may be misspelt ('exl. acc. type:2'), so match 'exl' or 'excl'.
-    excl_match = re.search(r'exc?l', var_name, re.IGNORECASE)
+    excl_match = _EXCL_TEXT_RE.search(var_name)
     if excl_match:
         base = var_name[:excl_match.start()]
         rest = var_name[excl_match.start():]
@@ -73,7 +84,7 @@ def _build_excl_formula(formula: str, variables: dict) -> str:
     for var_data in variables.values():
         types = var_data.get('ExclAccountTypes', [])
         var_name = var_data['Variable']
-        has_excl = bool(re.search(r'exl|excl', var_name, re.IGNORECASE))
+        has_excl = bool(_EXCL_TEXT_RE.search(var_name))
         if types or has_excl:
             result = result.replace(var_name, _canonical_var_name(var_name, types))
     return result
