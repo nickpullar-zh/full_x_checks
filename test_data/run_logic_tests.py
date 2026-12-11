@@ -58,6 +58,7 @@ expected_xc = {
     'XC_THOUSANDS_CORR':    'Match',    # 1.000 → 1000
     'XC_TOM_CORRECTION':    'Match',    # FIP uses TOM → ToM
     'XC_VARIABLE_MISMATCH': 'Match',    # formula matches, vars differ
+    'XC_VERSION':           'Match',    # column M Version 100/800 -> v100/v800 at end of variable names
     'XC_QU_YTD':           'Match',    # GCoA QU account -> QU_YTD formula
 }
 expected_row_count = len(expected_xc)
@@ -91,6 +92,17 @@ r = _xc('XC_EXCL_MATCH')
 chk('FX-06d', 'XC_EXCL_MATCH Formula Match (Excl) = Match',
     r is not None and r['Formula Match (Excl)'] == 'Match',
     r['Formula Match (Excl)'] if r is not None else 'MISSING')
+
+r = _xc('XC_VERSION')
+_exp_f = 'VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0'
+chk('FX-06g', 'XC_VERSION: EBX and FIP formulas both = ' + _exp_f,
+    r is not None and r['EBX Formula'] == _exp_f and r['FIP Formula'] == _exp_f,
+    f"EBX={r['EBX Formula']} FIP={r['FIP Formula']}" if r is not None else 'MISSING')
+chk('FX-06h', 'XC_VERSION: variable names end in v100 / v800; FS Account stays ACC_VER; Variables Match = Match',
+    r is not None and 'Name:ACC_VERv100;FS Account:ACC_VER;' in r['EBX Variables']
+    and 'Name:ACC_VERv800;FS Account:ACC_VER;' in r['EBX Variables']
+    and r['Variables Match'] == 'Match' and r['Variables Match (Builder)'] == 'Match',
+    r['EBX Variables'] if r is not None else 'MISSING')
 
 # ── FX-06e: GCoA QU_YTD substitution ─────────────────────────────────────────
 gcoa_df = pd.read_excel(F / 'xc_gcoa.xlsx', sheet_name='GCoA Base account table')

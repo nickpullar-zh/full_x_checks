@@ -193,6 +193,7 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str]) -> lis
                 raw_variables.append({
                     "fs_accounts": value['FSAccounts'],
                     "movement_types": value['MovementTypes'],
+                    "version": value.get('Version', ''),
                 })
 
             results.append({
@@ -232,6 +233,13 @@ def _get_x_check_information(x_check_block: dict) -> dict:
         if current == _VAR_HEADER:
             state = _ParseState.VARIABLE
             continue
+
+        # Version characteristic (e.g. '-Version @20@ 800 SST Upload') — keep the
+        # number so the builder can append 'v<number>' to the variable name.
+        if (state in (_ParseState.FS_ACCOUNT, _ParseState.MOV_GENERAL)
+                and _safe_split(current, 0).lstrip('|-') == 'Version'
+                and _safe_split(current, 2)):
+            dict_information['Version'] = _safe_split(current, 2)
 
         if state == _ParseState.FORMULA:
             if current == _BLOCK_END:

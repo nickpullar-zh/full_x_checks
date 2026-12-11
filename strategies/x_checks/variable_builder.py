@@ -18,6 +18,17 @@ Output:
 """
 
 
+def normalise_version(value) -> str:
+    """Returns the version as a plain integer string ('800.0' -> '800'), or '' if blank/invalid."""
+    v = str(value).strip()
+    if not v or v == 'nan':
+        return ''
+    try:
+        return str(int(float(v)))
+    except ValueError:
+        return ''
+
+
 def build_variables_string(raw_variables: list[dict]) -> str:
     """
     Main entry point. Converts raw variable data into a standardised
@@ -32,11 +43,11 @@ def build_variables_string(raw_variables: list[dict]) -> str:
     """
     parts = []
     for var in raw_variables:
-        parts.append(_build_variable_entry(var['fs_accounts'], var['movement_types']))
+        parts.append(_build_variable_entry(var['fs_accounts'], var['movement_types'], var.get('version', '')))
     return '|'.join(parts)
 
 
-def _build_variable_entry(fs_accounts: list[str], movement_types: list[str]) -> str:
+def _build_variable_entry(fs_accounts: list[str], movement_types: list[str], version: str = '') -> str:
     """
     Builds a single variable entry string from fs_accounts and movement_types.
 
@@ -49,14 +60,14 @@ def _build_variable_entry(fs_accounts: list[str], movement_types: list[str]) -> 
         - ToM suffix : added if movement types exist (using first sorted movement type)
         - ff suffix  : added after ToM if more than one movement type
     """
-    name        = _build_variable_name(fs_accounts, movement_types)
+    name        = _build_variable_name(fs_accounts, movement_types, version)
     accts_str   = _build_accounts_string(fs_accounts)
     types_str   = _build_movement_types_string(movement_types)
 
     return f"Name:{name};FS Account:{accts_str};Movement Types:{types_str}"
 
 
-def _build_variable_name(fs_accounts: list[str], movement_types: list[str]) -> str:
+def _build_variable_name(fs_accounts: list[str], movement_types: list[str], version: str = '') -> str:
     """
     Derives the variable name from accounts and movement types.
 
@@ -65,6 +76,7 @@ def _build_variable_name(fs_accounts: list[str], movement_types: list[str]) -> s
         - Append 'ff' if more than one account
         - Append 'ToM' + first sorted movement type if movement types exist
         - Append 'ff' if more than one movement type
+        - Append 'v' + version number (last) if a version is supplied
     """
     clean_accounts = [a for a in fs_accounts if a]
     if not clean_accounts:
@@ -82,6 +94,10 @@ def _build_variable_name(fs_accounts: list[str], movement_types: list[str]) -> s
         name += 'ToM' + (t[:-2] if t.endswith('.0') else t)
         if len(sorted_types) > 1:
             name += 'ff'
+
+    version = normalise_version(version)
+    if version:
+        name += 'v' + version
 
     return name
 

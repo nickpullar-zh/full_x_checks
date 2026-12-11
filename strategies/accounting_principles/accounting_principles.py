@@ -208,10 +208,10 @@ class AccountingPrinciples(BaseStrategy):
 
         df = cc_df.copy()
         if col_status is not None:
-            mask = df[col_status].astype(str).str.strip().str.upper() != "INACTIVE"
+            mask = df[col_status].fillna("").astype(str).str.strip().str.upper() != "INACTIVE"
             df = df[mask]
         if col_type is not None:
-            toc = df[col_type].astype(str).str.strip()
+            toc = df[col_type].fillna("").astype(str).str.strip()
             df = df[~toc.isin(("", "nan", "None"))]
 
         # Z-Core exclusion: drop X-Checks with any 'X' on this column

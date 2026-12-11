@@ -70,6 +70,42 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### Docs — UAT plans regenerated at v1.2.1 (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `docs/20261211 Fixture_UAT_v1.2.1 Test Plan_b.xlsx` + `docs/20261211 Full_Application_v1.2.1 Test Plan_b.xlsx`: generated with Internal_Use_Only label. | DONE | Docs-only — no version bump. The `_a` files are unlabelled (first run used `python -I`, which hid `win32com`) — delete them. |
+
+### v1.2.1 — Fix blank Type of change treated as in scope under pandas 3 (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/x_check_no_selection.py`: `.fillna("")` before `.astype(str)` on the Status and Type of change columns, so blank cells are excluded in differences mode on pandas 3 (where `astype(str)` keeps NaN). | DONE | `run_logic_tests.py`: 78 PASS / 0 FAIL (FX-10a/f/k/l now pass). |
+| 2 | `strategies/accounting_principles/accounting_principles.py`: same `.fillna("")` fix in `_select_in_scope_x_checks` (Status, Type of change). Fixes AP-08b. | DONE | AP suite 26/26. |
+| 3 | `version.py`: bump to `1.2.1`. | DONE | |
+
+### v1.2.0 — Version (column M / FIP "Version" line) appended as `v<number>` to variable names (2026-12-11)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/variable_builder.py`: `_build_variable_name` / `build_variables_string` accept an optional `version`; `v<number>` is appended at the very end of the name (after any `ff`/`ToM` parts). Add `normalise_version()`. | DONE | |
+| 2 | `strategies/x_checks/ebx_extraction.py`: column M ("Version Spanning Validation") is now always applied — account keys carry the version internally (`<acct>\|v<N>`) so one account under different versions stays separate; version is stripped from FS Account strings and appended to the variable name instead. Removes the `apply_version_spanning` parameter and the suffix/GAAP-prefix mode logic (prefix mode, e.g. `IFRSN…`/`SLST…`, no longer exists). | DONE | Behaviour change: version previously sat directly after the account (before `ff`/`ToM`). |
+| 3 | `strategies/x_checks/fip_extraction.py`: capture the number from each variable's `Version` characteristic line and pass it to the builder (`FIP Variable (Builder)`). | DONE | |
+| 4 | `task_configs.py`, `main.py`, `x_checks.py`: remove the "Apply Version Spanning Validation (experimental)" checkbox and debug flag. | DONE | |
+| 5 | `tests/test_version_suffix.py`: 4 tests (two versions of one account, no version, version after ToM, FIP Version line). All pass; existing logic suites unchanged and passing. | DONE | pytest not installed here — run via direct call. |
+| 6 | `version.py`: bump to `1.2.0`. | DONE | |
+| 7 | `docs/generate_full_app_uat.py`, `docs/generate_fixture_uat.py`, `docs/generate_uat.py`: X-Checks form-field test cases updated — one experimental checkbox (Prior Year Balance) instead of two; Version Spanning checkbox removed. | DONE | Docs-only — no version bump. Test plan `.xlsx` files not regenerated. |
+| 8 | `test_data/generate_all_fixtures.py`: add `XC_VERSION` fixture (two pub rows, ACC_VER, column M = 100 / 800; FIP block with `-Version @20@ <n> Upload` lines). `test_data/run_logic_tests.py`: `XC_VERSION` expected Match (rows now 32); new FX-06g/FX-06h assert formula and `ACC_VERv100`/`ACC_VERv800` variable names. | DONE | Test/fixture only — no version bump. 74 PASS / 4 FAIL — the 4 failures are FX-10a/f/k/l, pre-existing (see below). |
+| 9 | `docs/generate_fixture_uat.py`: add FX-06f (Version suffix); XC counts 31→32, Matched 17→18 (FX-05, FX-07, FX-07b, FX-09, Full Run). `.xlsx` plans not regenerated. | DONE | Docs-only — no version bump. |
+| 10 | FX-10a/f/k/l fail: `x_check_no_selection.py` uses `astype(str)`, which under pandas 3.0.6 keeps blank Type of change as NaN instead of "nan", so blank rows are treated as in scope in differences mode. Not caused by this work. | DONE | Fixed in v1.2.1 — see below. |
+
+### v1.1.1 — Fix Full Run KEL: skip loading files with sheet_note placeholder (2026-08-20)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/base_strategy.py`: in `_load_files`, build a `skip_labels` set from any `FileFieldConfig` whose `sheet_note` is non-empty, and skip those files in the loading loop. Prevents `SheetNotFoundError: Could not find sheet '(per strategy)'` when Full Run is run with a Known Exception List. The KEL is loaded directly by each sub-strategy via `_annotate_known_exceptions` — `_load_files` never needs to load it. | DONE | |
+| 2 | `version.py`: bump to `1.1.1`. | DONE | |
+
 ### v1.1.0 — "Return to Selection" left, "Proceed" right, matching progress dialog layout (2026-08-06)
 
 | # | Change | Status | Notes |

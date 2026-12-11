@@ -200,8 +200,8 @@ TEST_CASES = [
         f"2. 'X-Checks Publication File' (.xlsx, default sheet: '{SHEETS['xc_pub']}')\n"
         f"3. 'GCoA Publication File' (.xlsx, optional)\n"
         f"4. 'Known Exception List' (.xlsx, optional)\n"
-        "Two experimental checkboxes: 'Apply Version Spanning Validation' and "
-        "'Apply Prior Year Balance Formula', both unchecked by default.\n"
+        "One experimental checkbox: 'Apply Prior Year Balance Formula', unchecked by default. "
+        "(No 'Apply Version Spanning Validation' checkbox - version handling is always on.)\n"
         "'Process only differences' checkbox is present and checked by default.",
     ),
     (

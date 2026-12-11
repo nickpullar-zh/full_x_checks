@@ -319,8 +319,16 @@ class BaseStrategy(ABC):
             f.label: f.header_signals
             for f in file_fields if isinstance(f, _FFC)
         }
+        # Fields with sheet_note have a locked placeholder sheet name (e.g.
+        # "(per strategy)") — they are loaded directly by the strategy, not here.
+        skip_labels = {
+            f.label for f in file_fields
+            if isinstance(f, _FFC) and f.sheet_note
+        }
 
         for label, path in files.items():
+            if label in skip_labels:
+                continue
             if path is None:
                 continue
             try:

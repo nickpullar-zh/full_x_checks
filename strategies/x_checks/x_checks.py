@@ -40,7 +40,6 @@ class XChecks(BaseStrategy):
         ebx_results = extract_ebx(
             loaded_files["X-Checks Publication File"],
             qu_accounts=qu_accounts,
-            apply_version_spanning=files.get("apply_version_spanning", False),
             apply_prior_year_balance=files.get("apply_prior_year_balance", False),
         )
         self.log_step(self.log, "EBX", "X-Checks extracted", len(ebx_results))

@@ -163,6 +163,12 @@ def _make_xc_pub():
     # → extract_ebx uses QU_YTD instead of VAL_YTD → Match
     ws.append(row("XC_QU_YTD", acct="ACC_QU", op1="<=", lim1="0"))
 
+    # ── X-Checks: Version (column M) ──────────────────────────────────────
+    # Same account under two versions → two variables; 'v<number>' goes at the end
+    # of each variable name: VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0
+    ws.append(row("XC_VERSION", acct="ACC_VER", op_term="+", op1="<=", lim1="0", vsv="100"))
+    ws.append(row("XC_VERSION", acct="ACC_VER", op_term="-", op1="<=", lim1="0", vsv="800"))
+
     # ── X-Checks: KEL ─────────────────────────────────────────────────────
     ws.append(row("XC_KEL_MISMATCH",   acct="ACC001", op1="<=", lim1="0"))
     ws.append(row("XC_KEL_NO_MATCH",   acct="ACC001", op1="<=", lim1="0"))
@@ -320,6 +326,19 @@ def _fip_block_two_vars_no_mt(xc_id, formula, var1_name, var1_fs, var2_name, var
     )
 
 
+def _fip_block_two_vars_version(xc_id, formula, var1_name, var1_fs, var1_ver, var2_name, var2_fs, var2_ver):
+    """Two variables, each with a 'Version' characteristic line (as in the real FIP download)."""
+    def fs(a): return "".join(f"| 1 | 2 | 3 | FS Account | {x} |\n" for x in a)
+    def ver(v): return f"|-Version @20@ {v} Upload |\n"
+    return (
+        f"{xc_id} {xc_id} {xc_id} test description\n"
+        f"{_FORMULA_HDR}\n{formula}\n{_BLOCK_END}\n{_VAR_HDR}\n"
+        f"{var1_name}\n{_BLANK}\n{fs(var1_fs)}{ver(var1_ver)}{_BLANK}\n"
+        f"{var2_name}\n{_BLANK}\n{fs(var2_fs)}{ver(var2_ver)}{_BLOCK_END}\n"
+        f"{_SEGMENT_END}\n{_BLOCK_END}\n\n"
+    )
+
+
 def _make_xc_fip():
     blocks = [
         _fip_block_single("XC_ALL_MATCH",        "VAL_YTD(ACC001)<=0", "ACC001", ["ACC001"]),
@@ -346,6 +365,8 @@ def _make_xc_fip():
         # XC_QU_YTD: without GCoA EBX produces VAL_YTD; FIP has VAL_YTD → Match
         # The GCoA test (FX-06e/f) verifies that WITH GCoA it switches to QU_YTD
         _fip_block_single("XC_QU_YTD",            "VAL_YTD(ACC_QU)<=0", "ACC_QU", ["ACC_QU"]),
+        _fip_block_two_vars_version("XC_VERSION", "VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0",
+                                    "ACC_VERv100", ["ACC_VER"], "100", "ACC_VERv800", ["ACC_VER"], "800"),
         _fip_block_single("XC_KEL_MISMATCH",      "VAL_YTD(ACC999)<=0", "ACC999", ["ACC999"]),
         _fip_block_single("XC_KEL_NO_MATCH",      "VAL_YTD(ACC888)<=0", "ACC888", ["ACC888"]),
         _fip_block_single("XC_DIFF_IN_SCOPE",     "VAL_YTD(ACC001)<=0", "ACC001", ["ACC001"]),

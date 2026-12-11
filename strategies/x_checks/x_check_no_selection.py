@@ -58,7 +58,7 @@ def select_x_check_nos(
 
     # Step 1 — drop INACTIVE rows
     if col_status is not None:
-        status = df_copy[col_status].astype(str).str.strip().str.upper()
+        status = df_copy[col_status].fillna("").astype(str).str.strip().str.upper()
         df_copy = df_copy[status != "INACTIVE"]
 
     # Step 2 — only rows with a non-blank, non-"Removed" Type of Change become candidates.
@@ -67,7 +67,7 @@ def select_x_check_nos(
     if col_type is None:
         in_scope_xchecks = _ordered_unique_str(df_copy[col_xcheck])
     else:
-        toc = df_copy[col_type].astype(str).str.strip()
+        toc = df_copy[col_type].fillna("").astype(str).str.strip()
         candidates = df_copy[
             ~toc.isin(("", "nan", "None")) & (toc.str.lower() != "removed")
         ]

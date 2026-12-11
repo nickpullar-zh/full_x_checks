@@ -11,14 +11,22 @@ import re
 
 import pandas as pd
 
-from .variable_builder import build_variables_string
+from .variable_builder import build_variables_string, normalise_version
 
-# Maps Version Spanning Validation version number → GAAP prefix used in FIP variable names
-_VERSION_GAAP_PREFIX = {'100': 'IFRSN', '190': 'IFRSN', '600': 'SLST', '800': 'SST'}
+# Accounts that carry a Version (column M, 'Version Spanning Validation') are tracked
+# internally as "<account>|v<number>" so the same account under different versions stays
+# separate. The version is stripped again when names/strings are built and is appended
+# to the END of the variable name (e.g. 12602v100).
+_VERSION_SEP = '|v'
+
+
+def _split_version(key: str) -> tuple[str, str]:
+    """'12602|v100' -> ('12602', '100'); '12602' -> ('12602', '')."""
+    base, sep, ver = key.partition(_VERSION_SEP)
+    return base, ver if sep else ''
 
 
 def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
-                apply_version_spanning: bool = False,
                 apply_prior_year_balance: bool = False) -> list[dict]:
     """
     Main entry point. Processes the EBX DataFrame and returns a list of dicts:
@@ -34,25 +42,6 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
     df = df.fillna('')
     df = df.astype(str)
     df = df.reset_index()
-
-    # Pre-pass: determine suffix vs prefix mode per X-Check for version spanning.
-    # suffix mode: same base account appears with multiple different versions (e.g. A800_00)
-    #              → account name gets 'v{N}' appended
-    # prefix mode: each base account appears with only one version (e.g. AS601_60)
-    #              → account name gets GAAP prefix prepended
-    xcheck_version_mode: dict = {}
-    if apply_version_spanning:
-        for xcheck_no, group in df.groupby('X-Check No.', sort=False):
-            vsv = group['Version Spanning Validation'].astype(str).str.strip()
-            vsv_rows = group[~vsv.isin(['', 'nan'])]
-            if vsv_rows.empty:
-                continue
-            base_versions: dict = {}
-            for _, r in vsv_rows.iterrows():
-                ba = str(r['Account No.']).strip()
-                base_versions.setdefault(ba, set()).add(vsv[r.name])
-            mode = 'suffix' if any(len(v) > 1 for v in base_versions.values()) else 'prefix'
-            xcheck_version_mode[xcheck_no] = mode
 
     results = []
     str_name = ''
@@ -73,14 +62,11 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
         if row['Account No.'] == '':
             continue
 
-        # Determine the effective account key (may be modified by version spanning)
+        # Effective account key: carries the version from column M when present
         acct_no = str(row['Account No.']).strip()
-        if apply_version_spanning:
-            vsv = str(row.get('Version Spanning Validation', '')).strip()
-            if vsv and vsv not in ('', 'nan'):
-                version_int = str(int(float(vsv)))
-                mode = xcheck_version_mode.get(str(row['X-Check No.']).strip(), 'suffix')
-                acct_no = (acct_no + 'v' + version_int) if mode == 'suffix' else (_VERSION_GAAP_PREFIX.get(version_int, '') + acct_no)
+        version = normalise_version(row.get('Version Spanning Validation', ''))
+        if version:
+            acct_no = acct_no + _VERSION_SEP + version
 
         # New X-Check number detected
         if str_name != row['X-Check No.']:
@@ -182,7 +168,11 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
                 str_formula_excl = str_formula
 
             raw_variables = [
-                {'fs_accounts': item['Accounts'], 'movement_types': item['SubAccounts']}
+                {
+                    'fs_accounts':    [_split_version(a)[0] for a in item['Accounts']],
+                    'movement_types': item['SubAccounts'],
+                    'version':        _first_version(item['Accounts']),
+                }
                 for item in dict_variables.values()
             ]
             str_output_string = build_variables_string(raw_variables)
@@ -197,11 +187,16 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
     return results
 
 
+def _first_version(account_keys: list) -> str:
+    """Version of the first (sorted) account key in a group, or '' if none."""
+    return _split_version(sorted(account_keys)[0])[1] if account_keys else ''
+
+
 def _should_use_qu(dict_account: dict, qu_accounts: set | None) -> bool:
     """Returns True if any account for this X-Check has Data type QU in the GCoA file."""
     if not qu_accounts:
         return False
-    return any(acct in qu_accounts for acct in dict_account)
+    return any(_split_version(acct)[0] in qu_accounts for acct in dict_account)
 
 
 def _should_use_pct(row) -> bool:
@@ -445,7 +440,7 @@ def _create_variable(dict_groups: dict) -> dict:
     counter = 0
 
     for item in dict_groups.values():
-        str_variable_name = sorted(item['Accounts'])[0]
+        str_variable_name = _split_version(sorted(item['Accounts'])[0])[0]
 
         # Add ff if more than one account
         if len(item['Accounts']) > 1:
@@ -458,12 +453,17 @@ def _create_variable(dict_groups: dict) -> dict:
             if len(item['SubAccounts']) > 1:
                 str_variable_name = str_variable_name + 'ff'
 
+        # Version (column M) goes at the very end of the variable name
+        version = _first_version(item['Accounts'])
+        if version:
+            str_variable_name += 'v' + version
+
         this_variable['Variable-Name'] = str_variable_name
         this_variable['Variable-Output'] = 'Name:' + str_variable_name
         this_variable['Accounts'] = item['Accounts']
 
         if this_variable['Accounts']:
-            this_variable['Accounts-Output'] = 'FS Account:' + '^'.join(sorted(item['Accounts']))
+            this_variable['Accounts-Output'] = 'FS Account:' + '^'.join(sorted(_split_version(a)[0] for a in item['Accounts']))
         else:
             this_variable['Accounts-Output'] = '<blank>'
 

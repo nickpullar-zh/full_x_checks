@@ -252,6 +252,24 @@ ACC_QU
 |-Segment @28@ * |
 -|
 
+XC_VERSION XC_VERSION XC_VERSION test description
+|Formula String |
+VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0
+-|
+|-Characteristic Sel Opt Attributes Node Characteristic From To |
+ACC_VERv100
+|
+| 1 | 2 | 3 | FS Account | ACC_VER |
+|-Version @20@ 100 Upload |
+|
+ACC_VERv800
+|
+| 1 | 2 | 3 | FS Account | ACC_VER |
+|-Version @20@ 800 Upload |
+-|
+|-Segment @28@ * |
+-|
+
 XC_KEL_MISMATCH XC_KEL_MISMATCH XC_KEL_MISMATCH test description
 |Formula String |
 VAL_YTD(ACC999)<=0

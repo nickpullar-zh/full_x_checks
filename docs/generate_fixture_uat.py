@@ -145,7 +145,7 @@ TEST_CASES = [
         "2. 'X-Checks Publication File' (.xlsx, default sheet: cross checks all)\n"
         "3. 'GCoA Publication File' (.xlsx, optional)\n"
         "4. 'Known Exception List' (.xlsx, optional)\n"
-        "Two experimental checkboxes unchecked by default. "
+        "One experimental checkbox ('Apply Prior Year Balance Formula') unchecked by default; no Version Spanning checkbox. "
         "'Process only differences' present and checked by default.",
     ),
     (
@@ -154,7 +154,7 @@ TEST_CASES = [
         f"X-Checks Publication File: {F}\\xc_pub.xlsx  (sheet: cross checks all)\n"
         "No GCoA. No Known Exception List. 'Process only differences' unchecked.",
         "Load the files above into X-Checks and click Proceed.",
-        "Run completes. Comparison sheet contains exactly 31 rows. "
+        "Run completes. Comparison sheet contains exactly 32 rows. "
         "Formula Match column values (sorted alphabetically):\n\n"
         "  XC_ABS_FORMULA        - Match   (Operator 2 set - ABS() wrapping)\n"
         "  XC_ALL_MATCH          - Match\n"
@@ -186,7 +186,8 @@ TEST_CASES = [
         "  XC_SUBTRACT           - Match   (+ and - operators - subtraction formula)\n"
         "  XC_THOUSANDS_CORR     - Match   (FIP '1.000' stripped to '1000')\n"
         "  XC_TOM_CORRECTION     - Match   (FIP 'TOM' normalised to 'ToM')\n"
-        "  XC_VARIABLE_MISMATCH  - Match   (formula matches; FS Account differs)\n\n"
+        "  XC_VARIABLE_MISMATCH  - Match   (formula matches; FS Account differs)\n"
+        "  XC_VERSION            - Match   (column M / FIP Version line - see FX-06f)\n\n"
         "X-Check No. column: green for all-Match rows, red for any MisMatch, "
         "orange for Not Found rows.",
     ),
@@ -200,6 +201,21 @@ TEST_CASES = [
         "(EBX has excl.acc.type=2, FIP has no @2A@ row).\n"
         "d) XC_EXCL_MATCH: Formula Match = Match; Formula Match (Excl) = Match "
         "(both EBX and FIP carry excl.acc.type=2).",
+    ),
+    (
+        "FX-06f", "X-Checks — Version suffix on variable names", "Logic",
+        f"FIP File: {F}\\xc_fip.txt\n"
+        f"X-Checks Publication File: {F}\\xc_pub.xlsx  (sheet: cross checks all)\n"
+        "No GCoA. No Known Exception List. 'Process only differences' unchecked.",
+        "Load the files above into X-Checks and click Proceed. Open the Comparison sheet and find XC_VERSION.",
+        "XC_VERSION has two cross-check rows for account ACC_VER with Version Spanning Validation "
+        "(column M) = 100 and 800.\n\n"
+        "  EBX Formula = FIP Formula = VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0\n"
+        "  EBX Variables contain 'Name:ACC_VERv100;FS Account:ACC_VER;' and 'Name:ACC_VERv800;FS Account:ACC_VER;'\n"
+        "  (FIP supplies the number through the '-Version @20@ <n> Upload' line.)\n"
+        "  Formula Match, Formula Match (Excl), Variables Match and Variables Match (Builder) = Match.\n\n"
+        "'v<number>' is appended at the very end of the variable name (after any ff / ToM parts) "
+        "and is not part of FS Account.",
     ),
     (
         "FX-06e", "X-Checks — GCoA QU_YTD substitution", "Logic",
@@ -225,7 +241,7 @@ TEST_CASES = [
         "1. EBX Data        — the raw 'cross checks all' publication file (all rows and columns)\n"
         "2. FIP Data        — parsed FIP results: one row per X-Check found in the FIP text\n"
         "                     (columns: X-Check No., FIP Formula, FIP Formula (Excl), FIP Variables, FIP Variable (Builder))\n"
-        "3. Comparison      — full combined output (all 31 rows)\n"
+        "3. Comparison      — full combined output (all 32 rows)\n"
         "4. Matched Data    — only rows where ALL 4 match columns = Match or MisMatch (Excepted)\n"
         "5. MisMatched Data — only rows where ANY match column = MisMatch or MisMatch (Excepted)\n"
         "6. Not Found Data  — only rows where ANY match column = Not Found\n"
@@ -235,11 +251,11 @@ TEST_CASES = [
         "FX-07b", "X-Checks — filtered sheet counts", "Logic",
         "FX-05 output open.",
         "Count rows on each filtered sheet.",
-        "From the 31-row fixture Comparison:\n"
-        "  Matched Data:    17 rows  (all 4 match cols = Match)\n"
+        "From the 32-row fixture Comparison:\n"
+        "  Matched Data:    18 rows  (all 4 match cols = Match)\n"
         "  MisMatched Data:  7 rows  (any col = MisMatch)\n"
         "  Not Found Data:   7 rows  (any col = Not Found)\n"
-        "Total: 17 + 7 + 7 = 31 — every Comparison row appears on exactly one filtered sheet.",
+        "Total: 18 + 7 + 7 = 32 — every Comparison row appears on exactly one filtered sheet.",
     ),
     (
         "FX-08", "X-Checks — colour coding", "Whole App",
@@ -257,7 +273,7 @@ TEST_CASES = [
         f"Same files as FX-05. Known Exception List: {F}\\known_exception_list.xlsx  (sheet: X-Checks).\n"
         "The KEL contains 2 entries: one correct fingerprint for XC_KEL_MISMATCH, "
         "one with wrong fingerprint for XC_KEL_NO_MATCH.\n"
-        "'Process only differences' must be UNCHECKED so all 31 rows appear.",
+        "'Process only differences' must be UNCHECKED so all 32 rows appear.",
         "Uncheck 'Process only differences'. Add the Known Exception List file and click Proceed.",
         "Run completes. Progress log shows 'Known exceptions loaded  (2)'.\n\n"
         "XC_KEL_MISMATCH: MisMatch cells → 'MisMatch (Excepted)' with blue fill; "
@@ -545,15 +561,15 @@ TEST_CASES = [
         "All four strategies run without error. Combined output contains:\n\n"
         "  XC — EBX Data          74 rows  (full raw publication file)\n"
         "  XC — FIP Data          25 rows  (parsed FIP results)\n"
-        "  XC — Comparison        31 rows  (matches FX-05)\n"
-        "  XC — Matched Data      17 rows\n"
+        "  XC — Comparison        32 rows  (matches FX-05)\n"
+        "  XC — Matched Data      18 rows\n"
         "  XC — MisMatched Data    7 rows\n"
         "  XC — Not Found Data     7 rows\n"
         "  GB — Comparison        14 rows  (matches FX-12)\n"
         "  AP — Comparison        11 rows  (matches FX-17)\n"
         "  Cond — Comparison      16 rows  (matches FX-22)\n\n"
         "Note: GCoA file is optional — if omitted, XC_QU_YTD uses VAL_YTD (Match). "
-        "If supplied, XC_QU_YTD uses QU_YTD (MisMatch vs FIP), giving 16 Matched and 8 MisMatched instead.\n\n"
+        "If supplied, XC_QU_YTD uses QU_YTD (MisMatch vs FIP), giving 17 Matched and 8 MisMatched instead.\n\n"
         "Single 'Processing Log' sheet at the end.",
     ),
     (

@@ -125,7 +125,6 @@ _DEBUG_FILES_X_CHECKS = {
     },
     "output_directory": os.path.join(os.path.expanduser("~"), "Downloads", "Output"),
     "process_only_differences":   False,
-    "apply_version_spanning":     False,
     "apply_prior_year_balance":   False,
 }
 

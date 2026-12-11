@@ -345,7 +345,7 @@ WORKFLOW_CASES = [
      "Run completes without error; log notes optional files were skipped."),
     ("X-Checks", "Experimental checkboxes visible",
      "Open X-Checks upload dialog.",
-     "Two experimental checkboxes present: 'Apply Version Spanning Validation' and 'Apply Prior Year Balance Formula', both unchecked by default."),
+     "One experimental checkbox present: 'Apply Prior Year Balance Formula', unchecked by default. No 'Apply Version Spanning Validation' checkbox (always on)."),
 
     # Grouping By
     ("Grouping By", "End-to-end run completes",
