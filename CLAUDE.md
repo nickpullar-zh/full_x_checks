@@ -70,6 +70,14 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.12 — Summary sheet in the X-Checks Comparison workbook (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/summary_sheet.py`: new module, `build_summary`. One flat table (Section / Measure / Count): volumes (EBX cross checks, EBX formulas extracted, X-Checks found in FIP, X-Checks compared); overall result with each X-Check counted once (Match, Match with only known exceptions, MisMatch, Not Found; Not Found beats MisMatch, so the counts add to the total); and Match / MisMatch (Excepted) / MisMatch / Not Found counts for each of the four comparison columns. | DONE | The existing Matched / MisMatched / Not Found sheets can overlap (a row can be in two); the Summary's overall block does not. |
+| 2 | `strategies/x_checks/x_checks.py`: add the `Summary` sheet as the first sheet (becomes an Excel table via v1.2.11); log "Summary sheet built". Plain DataFrame, so Full Run captures it prefixed. `build.py`: hidden import. | DONE | |
+| 3 | `tests/test_summary_sheet.py`: 2 tests. `version.py`: bump to `1.2.12`. | DONE | Logic suites 78/22/26/26 pass; end-to-end fixture run gives 10 sheets, Summary table 71 EBX / 32 compared / 17 match / 8 mismatch / 7 not found. EXE not rebuilt. |
+
 ### v1.2.11 — Results sheets in every strategy's workbook become Excel tables (2026-12-14)
 
 | # | Change | Status | Notes |

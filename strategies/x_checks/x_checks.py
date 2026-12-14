@@ -6,6 +6,7 @@ from .fip_extraction import extract_fip
 from .compare import compare
 from .subassignments import load_subassignment_types, SHEET_NAME as SUBASSIGN_SHEET
 from .x_check_no_selection import select_x_check_nos
+from .summary_sheet import build_summary, SUMMARY_SHEET
 from .grouped_mismatches import (
     build_grouped_mismatches, format_grouped_sheets, GROUPED_SHEET, CATEGORIES_SHEET,
 )
@@ -146,7 +147,10 @@ class XChecks(BaseStrategy):
 
         # 7. Write Excel output
         from collections import OrderedDict
+        df_summary = build_summary(len(x_check_list), len(ebx_results), len(fip_results), df_comparison)
+        self.log_step(self.log, "Comparison", "Summary sheet built", len(df_summary))
         sheets = OrderedDict([
+            (SUMMARY_SHEET,    df_summary),
             ("EBX Data",       ebx_df),
             ("FIP Data",       df_fip),
             ("Comparison",     df_comparison),
