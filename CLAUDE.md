@@ -70,6 +70,13 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.4 — Exclude pyarrow and cryptography from the EXE (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `build.py`: `excludes=['pyarrow', 'cryptography']` in the generated spec. Both were installed in the build Python and picked up by PyInstaller although the app never imports them (pyarrow alone added ~86 MB). | DONE | EXE 79 MB (v1.2.3) → 45 MB. |
+| 2 | `version.py`: bump to `1.2.4`. | DONE | Logic suites 78/22/26/26 pass with `pyarrow` and `cryptography` blocked from import. EXE not yet launched. |
+
 ### v1.2.3 — Tolerant recognition of misspelt pre-written exclusion text in FIP names (2026-12-11)
 
 | # | Change | Status | Notes |

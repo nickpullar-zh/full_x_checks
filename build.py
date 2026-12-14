@@ -249,7 +249,7 @@ a = Analysis(
     hookspath=[],
     hooksconfig={{}},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['pyarrow', 'cryptography'],
     noarchive=False,
 )
 pyz = PYZ(a.pure)
