@@ -64,3 +64,14 @@ def test_format_sheets():
             ws.append(list(r))
     format_grouped_sheets(wb, PatternFill('solid', fgColor='2167AE'), Font(bold=True))
     assert wb[GROUPED_SHEET].freeze_panes == 'A2' and wb[GROUPED_SHEET].column_dimensions['B'].width == 44
+
+
+def test_movement_text_differs():
+    for i, (e, f) in enumerate([('ToM', 'VAR'), ('ALC', 'ToM'), ('MAT', 'REX')]):
+        c, _ = _cats([_row(f'M{i}', f'ABS(VAL_YTD(ACC1{e}10))<=0', f'ABS(VAL_YTD(ACC1{f}10))<=0')])
+        assert c[f'M{i}'].startswith('Movement text differs'), (e, f, c)
+
+
+def test_movement_number_differs_is_not_text_category():
+    c, _ = _cats([_row('N1', 'ABS(VAL_YTD(ACC1ToM10))<=0', 'ABS(VAL_YTD(ACC1ToM20))<=0')])
+    assert c['N1'].startswith('Movement type differs')

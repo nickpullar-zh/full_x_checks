@@ -81,9 +81,11 @@ CATEGORY_TEXT = {
         "List case: the FIP Account Type rows contain different types than the publication's 'exclude account "
         "type' - find which is current. Position case: cosmetic (naming order)."),
     'var': (
-        "FIP uses 'VAR' where EBX uses 'ToM' for the movement characteristic",
-        "Variable names differ only in the movement qualifier (e.g. '...varH34' vs '...ToMH34').",
-        "Likely a naming / mapping issue in how H-type movement types are rendered - check the mapping."),
+        "Movement text differs (e.g. FIP 'VAR' vs EBX 'ToM')",
+        "Variable names differ only in the movement text (ToM, ALC, VAR, MAT, REX, VLT, GRC). EBX takes it "
+        "from the GCoA SubAssignments 'SubA Type'; FIP takes it from the typed FIP variable name.",
+        "Genuine difference: check the Sub Assignment's SubA Type in the GCoA against the movement text "
+        "typed in the FIP variable."),
     'xchar': (
         "FIP variable carries an extra characteristic that EBX does not capture",
         "FIP names include an extra suffix (e.g. LoBH### or category...) that is not in the publication row.",
@@ -95,7 +97,7 @@ CATEGORY_TEXT = {
         "Fix the FIP variable (typed text)."),
     'movement': (
         "Movement type differs",
-        "One variable has a different movement type (ToM) in EBX and FIP.",
+        "One variable has a different movement type (the number after the movement text) in EBX and FIP.",
         "Genuine data difference - check the movement type in the publication row against FIP."),
     'terms': (
         "Term missing, extra or duplicated on one side",
@@ -120,7 +122,7 @@ _PRIORITY = ['excl_text', 'excl_place', 'excl_list', 'malformed', 'prefix', 'ver
 
 _FLAG_LABELS = {
     'lc': 'LC vs VAL', 'version': 'version suffix', 'version_both': 'version', 'order': 'operand order',
-    'thr': 'tolerance', 'terms': 'terms', 'var': 'VAR vs ToM', 'excl_text': 'typed excl text',
+    'thr': 'tolerance', 'terms': 'terms', 'var': 'movement text', 'excl_text': 'typed excl text',
     'prefix': 'GAAP prefix', 'extra_and': 'extra AND',
 }
 
@@ -131,6 +133,10 @@ def _s(value) -> str:
         return ''
     text = str(value)
     return '' if text == 'nan' else text
+
+
+# Movement text that can sit in a variable name (EBX: GCoA SubA Type; FIP: typed in the name).
+_MOVE_TEXT = re.compile(r'ToM|ALC|VAR|MAT|REX|VLT|GRC')
 
 
 def _strip_excl(s):
@@ -178,7 +184,6 @@ def _flags(r: dict) -> list:
     ve, vf = _versions(ee), _versions(fe)
     prefix = bool(re.search(r'IFRSN|SLST', fe)) and not re.search(r'IFRSN|SLST', ee)
     extra_and = 'AND' in fe and 'AND' not in ee
-    var = bool(re.search(r'VARH', fe, re.I)) and not re.search(r'VARH', ee, re.I)
     norm = lambda s: _VERSION.sub('', s.replace('LC_YTD', 'VAL_YTD').replace('CONST_LC', 'CONST'))
     te, tf = _terms(norm(se)), _terms(norm(sf))
     sig_same = sorted(te) == sorted(tf)
@@ -186,6 +191,9 @@ def _flags(r: dict) -> list:
     vset_same = sorted(v for _, v in te) == sorted(v for _, v in tf)
     sign = vset_same and not sig_same and not (
         sorted((('+' if s == '-' else '-'), v) for s, v in te) == sorted(tf))
+    mv_norm = lambda t: sorted((s_, _MOVE_TEXT.sub('MV', v)) for s_, v in t)
+    var = (not vset_same and mv_norm(te) == mv_norm(tf)
+           and sorted(v for _, v in te) != sorted(v for _, v in tf))
     thr = ("CONST(0,5" in fe) and ("CONST(0,5" not in ee)
 
     if fm == 'MisMatch' and xm == 'Match':
@@ -221,8 +229,8 @@ def _flags(r: dict) -> list:
         flags.append('xchar')
     if re.search(r'type[:=][\d,]*\+', ff):
         flags.append('malformed')
-    strip_tom = lambda t: [(s, re.sub(r'ToM\w*', '', v)) for s, v in t]
-    if not vset_same and sorted(strip_tom(te)) == sorted(strip_tom(tf)):
+    strip_tom = lambda t: [(s, re.sub(r'(?:' + _MOVE_TEXT.pattern + r')\w*', '', v)) for s, v in t]
+    if not vset_same and 'var' not in flags and sorted(strip_tom(te)) == sorted(strip_tom(tf)):
         flags.append('movement')
     elif (not vset_same and not prefix and not extra_and and 'xchar' not in flags
           and 'py' not in flags and 'malformed' not in flags):

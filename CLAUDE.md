@@ -70,6 +70,14 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.10 — Grouped Mismatches: "VAR vs ToM" category generalised to all movement text (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/grouped_mismatches.py`: the `var` category (was FIP `VARH` vs EBX, text-matched) now fires whenever variable names differ only in movement text (ToM, ALC, VAR, MAT, REX, VLT, GRC) with the same accounts/movement numbers. Renamed "Movement text differs (e.g. FIP 'VAR' vs EBX 'ToM')"; text explains EBX = GCoA SubA Type, FIP = typed name; action: check the SubA Type vs the FIP text. | DONE | Genuine difference, not a tool fault. |
+| 2 | Same file: "Movement type differs" (number differs) now strips any movement text, not only ToM, and no longer double-flags rows already in the text category. | DONE | |
+| 3 | `tests/test_grouped_mismatches.py`: 2 new tests (text differs for ToM/VAR, ALC/ToM, MAT/REX; number differs stays "Movement type differs"). `version.py`: bump to `1.2.10`. | DONE | Logic suites 78/22/26/26 and 9 grouped tests pass. EXE not rebuilt. |
+
 ### v1.2.9 — GCoA workbook required; movement-type text in variable names comes from SubAssignments "SubA Type" (2026-12-14)
 
 | # | Change | Status | Notes |
