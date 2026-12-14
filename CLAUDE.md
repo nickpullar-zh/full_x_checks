@@ -70,6 +70,14 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.11 — Results sheets in every strategy's workbook become Excel tables (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/base_strategy.py`: new `_apply_tables`, called in `write_excel_output` after `apply_output_formatting`. Every results sheet (all strategies, incl. Full Run's prefixed sheets) becomes an Excel table (`tbl_<sheet>`, unique, valid names). Header row is row 1, or the row after the summary block for sheets written with a summary. Sheets with no data rows stay plain. Style `TableStyleLight1` with no row banding so the match/mismatch colours stay readable. | DONE | Processing Log is not a table (it is written after this step). |
+| 2 | Same: blank or duplicate headers are renamed (`Column<n>` / `<name>_<n>`) because Excel rejects such tables; the count is logged. The sheet-level auto-filter (Grouped Mismatches sheets) is removed as the table supplies its own filter. | DONE | |
+| 3 | `tests/test_tables.py`: 2 tests (tables, header offset, renames, unique names, round trip). `version.py`: bump to `1.2.11`. | DONE | Logic suites 78/22/26/26 pass; real write of 4 sheets gives 4 tables. EXE not rebuilt. |
+
 ### v1.2.10 — Grouped Mismatches: "VAR vs ToM" category generalised to all movement text (2026-12-14)
 
 | # | Change | Status | Notes |

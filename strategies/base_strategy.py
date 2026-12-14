@@ -11,6 +11,7 @@ from file_upload_config import UploadTaskConfig
 from datetime import datetime
 from config import OUTPUT_TEMPLATE
 from openpyxl.styles import PatternFill, Font
+from openpyxl.worksheet.table import Table, TableStyleInfo
 
 class BaseStrategy(ABC):
     """
@@ -229,6 +230,10 @@ class BaseStrategy(ABC):
             # Allow subclasses to apply strategy-specific formatting
             self.apply_output_formatting(writer.book)
 
+            # Turn every results sheet into an Excel table (filter buttons, structured
+            # references). Runs after formatting so the colour coding is already in place.
+            self._apply_tables(writer.book, summaries)
+
             # Log the output path now — before the snapshot — so it appears in
             # the Processing Log sheet as well as the progress dialog.
             self.log_step(self.log, "Output", f"Output written to: {output_path}", 0)
@@ -290,6 +295,60 @@ class BaseStrategy(ABC):
                 ws.sheet_properties.tabColor = self.TAB_COLOUR
             else:
                 ws.sheet_properties.tabColor = self.TAB_COLOUR_PASTEL or self.TAB_COLOUR
+
+    def _apply_tables(self, workbook, summaries: dict | None = None) -> None:
+        """
+        Converts every results sheet in the workbook into an Excel table (all strategies).
+
+        - The header row is row 1, or the row after the summary block for sheets written with
+          a summary. Sheets with no data rows are left as plain ranges.
+        - Header cells must be unique, non-blank text for Excel to accept the table, so blank or
+          duplicate headers are renamed (Column<n> / <name>_<n>) and the count is logged.
+        - A sheet-level auto-filter would clash with the table's own, so it is removed first.
+        - No row banding: the per-row match/mismatch colours stay readable.
+        - Table names are unique and valid (letters, digits, underscore).
+        """
+        used_names: set = set()
+        renamed = 0
+        for name in workbook.sheetnames:
+            ws = workbook[name]
+            header_row = len(summaries[name]) + 3 if summaries and name in summaries else 1
+            if ws.max_row <= header_row or ws.max_column < 1:
+                continue
+
+            seen: set = set()
+            for col in range(1, ws.max_column + 1):
+                cell = ws.cell(row=header_row, column=col)
+                text = '' if cell.value is None else str(cell.value).strip()
+                new = text or f"Column{col}"
+                base, n = new, 2
+                while new.lower() in seen:
+                    new = f"{base}_{n}"
+                    n += 1
+                if new != cell.value:
+                    cell.value = new
+                    renamed += 1
+                seen.add(new.lower())
+
+            tname = "tbl_" + re.sub(r"\W", "_", name)
+            tname = tname[:200]
+            base, n = tname, 2
+            while tname.lower() in used_names:
+                tname = f"{base}_{n}"
+                n += 1
+            used_names.add(tname.lower())
+
+            ws.auto_filter.ref = None
+            ref = f"A{header_row}:{openpyxl.utils.get_column_letter(ws.max_column)}{ws.max_row}"
+            table = Table(displayName=tname, ref=ref)
+            table.tableStyleInfo = TableStyleInfo(
+                name="TableStyleLight1", showRowStripes=False, showColumnStripes=False)
+            ws.add_table(table)
+
+        self.log_step(self.log, "Output", "Results sheets converted to Excel tables", len(used_names))
+        if renamed:
+            self.log_step(self.log, "Output",
+                          "Blank or duplicate column headers renamed so the tables are valid", renamed)
 
     def apply_output_formatting(self, workbook):
         """
