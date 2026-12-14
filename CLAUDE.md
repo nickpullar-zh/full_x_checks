@@ -70,6 +70,30 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.7 — Grouped Mismatches built into every X-Checks run (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/grouped_mismatches.py`: new module. Categorises every row of `MisMatched Data` by cause (17 categories: reversed operator, typed excl text, version differs, LC vs VAL, GAAP prefix, extra AND, excl list, VAR vs ToM, etc.) and returns two DataFrames: `Grouped Mismatches` (one row per X-Check, with category, specific EBX->FIP difference, other differences) and `Mismatch Categories` (one row per category: rows, why it happens, suggested action, X-Check list, plus Total). Plain ASCII `->` only (no mojibake). Texts are generic, with no hard-coded X-Check numbers. | DONE | Ported from the ad-hoc scratch script. On the real Q4 output (160 rows) it gives the same families (45 version, 37 sign, 35 typed excl text, ...). |
+| 2 | `strategies/x_checks/x_checks.py`: build the two sheets after `MisMatched Data` and add them (placed after it, before `Not Found Data`) on every run; log "Mismatches grouped into categories". Sheets are skipped when there are no mismatches. `apply_output_formatting` styles them (header, widths, wrap, filter, freeze). Plain DataFrame sheets so Full Run captures them (prefixed) with no extra code. | DONE | |
+| 3 | `build.py`: add `strategies.x_checks.grouped_mismatches` to `hidden_imports`. `tests/test_grouped_mismatches.py`: 7 tests. `version.py`: bump to `1.2.7`. | DONE | Logic suites 78/22/26/26 pass; fixture end-to-end run produces both sheets. EXE not rebuilt. |
+
+### v1.2.6 — One-off LC override list for Q4 2026 (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/ebx_extraction.py`: add `LC_OVERRIDE_X_CHECKS` (40 X-Check numbers: AS812_00, S834_00-S850_00, S854_00-S869_00, S871_00-S875_00, S877_00). Listed X-Checks use `LC_YTD`/`CONST_LC` regardless of Category. No year gate; the set is to be deleted after the Q4 2026 run. | DONE | Option 1 agreed with user. |
+| 2 | `strategies/x_checks/x_checks.py`: log "X-Checks forced to LC_YTD (one-off override list)" with the count each run. | DONE | |
+| 3 | `tests/test_lc_override.py`: 3 tests (list size, listed uses LC, unlisted unchanged). `version.py`: bump to `1.2.6`. | DONE | Logic suites 78/22/26/26 pass. EXE not rebuilt. |
+
+### v1.2.5 — FIP Version line now carried into FIP Formula, FIP Formula (Excl) and FIP Variables (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: the FIP `Version` line was captured but only used for `FIP Variable (Builder)`, so `FIP Formula`, `FIP Formula (Excl)` and `FIP Variables` never showed it while EBX formulas carry `v<number>`. A version difference (e.g. AS812_00: EBX column M = 800, FIP Version line = 811) was invisible in the formula comparison and hidden behind other differences. Version is now appended as `v<number>` at the end of each variable name in all three columns (after any `ff`/`ToM`/excl text, as EBX does). A name already ending in the same `v<number>` is left alone so it is never doubled. | DONE | Variables are renamed in one regex pass with whole-token boundaries (`16957` no longer matches inside `S16957`); `_build_excl_formula` uses the same helper. |
+| 2 | `tests/test_version_suffix.py`: add 4 tests (AS812-style 811/100 formula, no version unchanged, version after excl text with no ToM, no doubling). | DONE | Run by direct call (no pytest). |
+| 3 | `version.py`: bump to `1.2.5`. | DONE | Logic suites 78/22/26/26 pass. Real Q4 data (old vs new FIP extraction, same EBX): only the 49 rows whose EBX side carries a version change; none where EBX has no version. S678_00 flips to Formula Match. AS812_00 formula now shows `v811` vs EBX `v800`. EXE not rebuilt. |
+
 ### v1.2.4 — Exclude pyarrow and cryptography from the EXE (2026-12-14)
 
 | # | Change | Status | Notes |

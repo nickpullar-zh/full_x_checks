@@ -11,7 +11,7 @@ from enum import Enum, auto
 from itertools import groupby
 import re
 
-from .variable_builder import build_variables_string
+from .variable_builder import build_variables_string, normalise_version
 
 
 class _ParseState(Enum):
@@ -73,21 +73,57 @@ def _canonical_var_name(var_name: str, types: list[str]) -> str:
     return var_name + suffix
 
 
+def _rename_variables(formula: str, renames: dict) -> str:
+    """
+    Renames variables in a formula in ONE pass. A name only matches as a whole token
+    (no letter/digit/underscore directly either side), so '16957' never matches inside
+    'S16957' or '16957ff', and a rename is never re-renamed.
+    """
+    renames = {old: new for old, new in renames.items() if old and old != new}
+    if not renames:
+        return formula
+    pattern = re.compile(
+        r'(?<![A-Za-z0-9_])(?:' + '|'.join(re.escape(n) for n in sorted(renames, key=len, reverse=True))
+        + r')(?![A-Za-z0-9_])'
+    )
+    return pattern.sub(lambda m: renames[m.group(0)], formula)
+
+
+def _versioned_name(name: str, var_data: dict) -> str:
+    """
+    Appends 'v<number>' (FIP 'Version' line) to the very end of a variable name, as EBX does.
+    Some FIP names already end with the same version typed by hand (e.g. '12602v800'); those
+    are left alone so the version is never doubled.
+    """
+    version = normalise_version(var_data.get('Version', ''))
+    if not version or name.endswith('v' + version):
+        return name
+    return name + 'v' + version
+
+
+def _build_versioned_formula(formula: str, variables: dict) -> str:
+    """FIP Formula with each variable that has a Version line renamed to <name>v<number>."""
+    return _rename_variables(
+        formula, {v['Variable']: _versioned_name(v['Variable'], v) for v in variables.values()}
+    )
+
+
 def _build_excl_formula(formula: str, variables: dict) -> str:
     """
     Builds FIP Formula (Excl) by canonicalising each variable's name. A variable
     is rewritten when it has @2A@ Account Type rows (replace with mechanical
     excl.acc.type=N) OR when its name contains pre-written excl/exl text
-    (strip the unreliable text, keep only the mechanical addition).
+    (strip the unreliable text, keep only the mechanical addition). The version
+    (if any) is appended last so it always ends the name.
     """
-    result = formula
+    renames = {}
     for var_data in variables.values():
         types = var_data.get('ExclAccountTypes', [])
         var_name = var_data['Variable']
         has_excl = bool(_EXCL_TEXT_RE.search(var_name))
-        if types or has_excl:
-            result = result.replace(var_name, _canonical_var_name(var_name, types))
-    return result
+        canonical = _canonical_var_name(var_name, types) if (types or has_excl) else var_name
+        renames[var_name] = _versioned_name(canonical, var_data)
+    return _rename_variables(formula, renames)
 
 
 def extract_fip(fip_text: str, x_check_list: list[str]) -> list[dict]:
@@ -198,7 +234,7 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str]) -> lis
                 else:
                     movement_type = '<blank>'
                 str_output += (
-                    'Name:' + value['Variable'] +
+                    'Name:' + _versioned_name(value['Variable'], value) +
                     ';FS Account:' + '^'.join(sorted(value['FSAccounts'])) +
                     ';Movement Types:' + movement_type + '|'
                 )
@@ -210,7 +246,7 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str]) -> lis
 
             results.append({
                 "X-Check No.":      current_x_check,
-                "FIP Formula":         returned_x_check['Formula'],
+                "FIP Formula":         _build_versioned_formula(returned_x_check['Formula'], returned_x_check['Variables']),
                 "FIP Formula (Excl)":  _build_excl_formula(returned_x_check['Formula'], returned_x_check['Variables']),
                 "FIP Variables":       str_output[:-1],
                 "FIP Variable (Builder)": build_variables_string(raw_variables),

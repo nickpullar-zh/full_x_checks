@@ -1,10 +1,13 @@
 import os
 import pandas as pd
 from strategies.base_strategy import BaseStrategy, UploadTaskConfig
-from .ebx_extraction import extract_ebx
+from .ebx_extraction import extract_ebx, LC_OVERRIDE_X_CHECKS
 from .fip_extraction import extract_fip
 from .compare import compare
 from .x_check_no_selection import select_x_check_nos
+from .grouped_mismatches import (
+    build_grouped_mismatches, format_grouped_sheets, GROUPED_SHEET, CATEGORIES_SHEET,
+)
 
 
 class XChecks(BaseStrategy):
@@ -43,6 +46,8 @@ class XChecks(BaseStrategy):
             apply_prior_year_balance=files.get("apply_prior_year_balance", False),
         )
         self.log_step(self.log, "EBX", "X-Checks extracted", len(ebx_results))
+        n_lc = sum(1 for r in ebx_results if r["X-Check No."] in LC_OVERRIDE_X_CHECKS)
+        self.log_step(self.log, "EBX", "X-Checks forced to LC_YTD (one-off override list)", n_lc)
 
         # 3. Extract FIP — x_check_list from all unique X-Check No. values in the raw file,
         #    matching old FIPExtraction.py which used the EBX file directly rather than
@@ -118,6 +123,12 @@ class XChecks(BaseStrategy):
         # FIP parsed results as a DataFrame
         df_fip = pd.DataFrame(fip_results)
 
+        # 6b. Categorise the mismatches (Grouped Mismatches + Mismatch Categories sheets)
+        grouped = build_grouped_mismatches(df_mismatched)
+        if grouped:
+            self.log_step(self.log, "Comparison", "Mismatches grouped into categories",
+                          len(grouped[CATEGORIES_SHEET]) - 1)
+
         # 7. Write Excel output
         from collections import OrderedDict
         sheets = OrderedDict([
@@ -126,8 +137,11 @@ class XChecks(BaseStrategy):
             ("Comparison",     df_comparison),
             ("Matched Data",   df_matched),
             ("MisMatched Data",df_mismatched),
-            ("Not Found Data", df_not_found),
         ])
+        if grouped:
+            sheets[GROUPED_SHEET] = grouped[GROUPED_SHEET]
+            sheets[CATEGORIES_SHEET] = grouped[CATEGORIES_SHEET]
+        sheets["Not Found Data"] = df_not_found
         self.write_excel_output(
             output_path=self.build_output_path(
                 files["output_directory"], "Comparison", files["timestamp"]
@@ -260,5 +274,13 @@ class XChecks(BaseStrategy):
                     else:
                         xc_cell.fill = self.FILL_GREEN
                         xc_cell.font = self.FONT_GREEN
+
+        # Grouped Mismatches / Mismatch Categories (present only when there were mismatches)
+        from openpyxl.styles import Font, PatternFill
+        format_grouped_sheets(
+            workbook,
+            fill=PatternFill("solid", fgColor="2167AE"),
+            font=Font(bold=True, color="FFFFFF"),
+        )
 
         self._apply_tab_colours(workbook)

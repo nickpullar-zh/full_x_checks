@@ -20,6 +20,52 @@ from .variable_builder import build_variables_string, normalise_version
 _VERSION_SEP = '|v'
 
 
+# ONE-OFF (Q4 2026 run): X-Checks that must use LC_YTD / CONST_LC regardless of Category.
+# Remove this set (and its use in extract_ebx) once the run is complete.
+LC_OVERRIDE_X_CHECKS = frozenset({
+    "AS812_00",
+    "S834_00",
+    "S835_00",
+    "S836_00",
+    "S837_00",
+    "S838_00",
+    "S839_00",
+    "S840_00",
+    "S841_00",
+    "S842_00",
+    "S843_00",
+    "S844_00",
+    "S845_00",
+    "S846_00",
+    "S847_00",
+    "S848_00",
+    "S849_00",
+    "S850_00",
+    "S854_00",
+    "S855_00",
+    "S856_00",
+    "S857_00",
+    "S858_00",
+    "S859_00",
+    "S860_00",
+    "S861_00",
+    "S862_00",
+    "S863_00",
+    "S864_00",
+    "S865_00",
+    "S866_00",
+    "S867_00",
+    "S868_00",
+    "S869_00",
+    "S871_00",
+    "S872_00",
+    "S873_00",
+    "S874_00",
+    "S875_00",
+    "S877_00",
+})
+
+
 def _split_version(key: str) -> tuple[str, str]:
     """'12602|v100' -> ('12602', '100'); '12602' -> ('12602', '')."""
     base, sep, ver = key.partition(_VERSION_SEP)
@@ -138,7 +184,7 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
                     'py_suffix':     needs_py_suffix,
                 })
 
-            use_lc      = _should_use_lc(row)
+            use_lc      = _should_use_lc(row) or str_name in LC_OVERRIDE_X_CHECKS
             use_qu      = _should_use_qu(dict_account, qu_accounts)
             use_pct     = _should_use_pct(row)
             str_formula = _create_formula(dict_formula_variables, bool_absolute_x, row, use_lc, use_qu, use_pct)

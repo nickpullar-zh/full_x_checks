@@ -220,6 +220,7 @@ def build(config: dict):
         "strategies.x_checks.compare",
         "strategies.x_checks.ebx_extraction",
         "strategies.x_checks.fip_extraction",
+        "strategies.x_checks.grouped_mismatches",
         "strategies.x_checks.variable_builder",
         "strategies.x_checks.x_check_no_selection",
         "strategies.grouping_by",

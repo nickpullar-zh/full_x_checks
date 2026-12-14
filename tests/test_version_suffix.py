@@ -47,3 +47,48 @@ def test_fip_version_line_captured_and_builder_suffix():
     out = build_variables_string([{'fs_accounts': var['FSAccounts'], 'movement_types': var['MovementTypes'],
                                    'version': var['Version']}])
     assert out == 'Name:12602v800;FS Account:12602;Movement Types:<blank>'
+
+
+_FIP_TWO_VERSIONS = """|   | |--  Characteristic Sel Opt Attributes Node Characteristic From  To                                              ||
+|   | |  16957                                                                                                         ||
+|   | ||                                                                                                               ||
+|   | ||-  FS Account    @20@                                   16957 Buildings Held for own use - Cost gross         ||
+|   | ||-  Version        @20@                                   811   SST Consolidation                               ||
+|   | |  S16957                                                                                                        ||
+|   | ||                                                                                                               ||
+|   | ||-  FS Account    @20@                                   S16957 MV Buildings Held for Own Use                  ||
+|   | ||-  Version        @20@                                   100   Legal Upload ZIG                                ||
+"""
+
+
+def test_fip_formula_and_variables_carry_version():
+    from strategies.x_checks.fip_extraction import _build_versioned_formula, _build_excl_formula
+    formula = "ABS(LC_YTD(16957)-LC_YTD(S16957))<=CONST_LC(100,'USD','E')"
+    variables = {
+        0: {'Variable': '16957', 'Version': '811', 'ExclAccountTypes': [], 'FSAccounts': ['16957'], 'MovementTypes': []},
+        1: {'Variable': 'S16957', 'Version': '100', 'ExclAccountTypes': [], 'FSAccounts': ['S16957'], 'MovementTypes': []},
+    }
+    want = "ABS(LC_YTD(16957v811)-LC_YTD(S16957v100))<=CONST_LC(100,'USD','E')"
+    assert _build_versioned_formula(formula, variables) == want
+    assert _build_excl_formula(formula, variables) == want
+
+
+def test_fip_no_version_formula_unchanged():
+    from strategies.x_checks.fip_extraction import _build_versioned_formula
+    f = "VAL_YTD(16957)=0"
+    v = {0: {'Variable': '16957', 'ExclAccountTypes': []}}
+    assert _build_versioned_formula(f, v) == f
+
+
+def test_fip_version_goes_after_excl_text_even_without_tom():
+    from strategies.x_checks.fip_extraction import _build_excl_formula
+    v = {0: {'Variable': 'LSLI_21025ffexl.acc.type:2', 'Version': '800', 'ExclAccountTypes': ['2']}}
+    assert _build_excl_formula('VAL_YTD(LSLI_21025ffexl.acc.type:2)=0', v) == 'VAL_YTD(LSLI_21025ffexcl.acc.type=2v800)=0'
+
+
+def test_fip_version_not_doubled_when_already_typed_in_name():
+    from strategies.x_checks.fip_extraction import _build_versioned_formula
+    v = {0: {'Variable': '12602v800', 'Version': '800', 'ExclAccountTypes': []},
+         1: {'Variable': '12602v100', 'Version': '811', 'ExclAccountTypes': []}}
+    assert _build_versioned_formula('VAL_YTD(12602v800)-VAL_YTD(12602v100)=0', v) == \
+        'VAL_YTD(12602v800)-VAL_YTD(12602v100v811)=0'
