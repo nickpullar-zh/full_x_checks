@@ -296,6 +296,32 @@ class BaseStrategy(ABC):
             else:
                 ws.sheet_properties.tabColor = self.TAB_COLOUR_PASTEL or self.TAB_COLOUR
 
+    @staticmethod
+    def build_comparison_summary(df, result_col, volumes, order=(), by=None):
+        """
+        Shared Summary-sheet builder for the comparison strategies (one flat table:
+        Section | Measure | Count, so it becomes an Excel table like every other sheet).
+
+        volumes    list of (label, count) shown first (rows loaded, rows compared, ...).
+        result_col the Comparison column holding the verdict (Matched / Not in FIP, Match / MisMatch ...).
+        order      verdict values listed first, in this order; any other value follows.
+        by         optional column; adds the verdict counts for each of its values.
+        Known exceptions (the 'Known Exception' column, when present) are counted separately.
+        """
+        rows = [("Volumes", label, int(n)) for label, n in volumes]
+        counts = df[result_col].value_counts()
+        for v in list(order) + [v for v in counts.index if v not in order]:
+            rows.append((f"Result ({result_col})", str(v), int(counts.get(v, 0))))
+        rows.append((f"Result ({result_col})", "Total", len(df)))
+        if "Known Exception" in df.columns:
+            known = df["Known Exception"].fillna("").astype(str).str.strip().ne("")
+            rows.append(("Known exceptions", "Rows annotated with a known exception", int(known.sum())))
+        if by and by in df.columns:
+            for key, grp in df.groupby(by, sort=True):
+                for v, n in grp[result_col].value_counts().items():
+                    rows.append((f"By {by}", f"{key} - {v}", int(n)))
+        return pd.DataFrame(rows, columns=["Section", "Measure", "Count"])
+
     def _apply_tables(self, workbook, summaries: dict | None = None) -> None:
         """
         Converts every results sheet in the workbook into an Excel table (all strategies).

@@ -70,6 +70,14 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.13 — Summary sheet for Grouping By, Accounting Principles and Conditions (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/base_strategy.py`: new shared `build_comparison_summary(df, result_col, volumes, order, by)` returning a flat Section / Measure / Count table: volumes, verdict counts with a Total, rows annotated with a known exception (when the column exists), and an optional per-value breakdown. Shared per the Code Reuse Rule, so the three strategies do not each carry their own. | DONE | X-Checks keeps its own richer `summary_sheet.py` (four comparison columns). |
+| 2 | `grouping_by.py` (Result: Matched / Not in FIP), `accounting_principles.py` (Match: Match / MisMatch, also broken down by Event), `conditions.py` (Comparison: Matched / Not Matched): each adds a `Summary` sheet as the first sheet. Becomes an Excel table via v1.2.11; Full Run captures it prefixed. | DONE | |
+| 3 | `tests/test_comparison_summary.py`: 2 tests. `version.py`: bump to `1.2.13`. | DONE | Logic suites 78/22/26/26 pass; end-to-end fixture run of each strategy writes the Summary sheet. EXE not rebuilt. |
+
 ### v1.2.12 — Summary sheet in the X-Checks Comparison workbook (2026-12-14)
 
 | # | Change | Status | Notes |

@@ -98,7 +98,17 @@ class GroupingBy(BaseStrategy):
             files["timestamp"],
         )
 
+        df_summary = self.build_comparison_summary(
+            df_comparison, "Result",
+            volumes=[("FIP rows (original)", len(df_fip_original)),
+                     ("FIP rows (processed)", len(df_fip_processed)),
+                     ("EBX rows (original)", len(df_ebx_original)),
+                     ("EBX rows (processed)", len(df_ebx_processed)),
+                     ("EBX keys compared", len(df_comparison))],
+            order=("Matched", "Not in FIP"),
+        )
         sheets = OrderedDict([
+            ("Summary",         df_summary),
             ("Mapping File",    df_mapping_file),
             ("FIP - Original",  df_fip_original),
             ("FIP - Processed", df_fip_processed),

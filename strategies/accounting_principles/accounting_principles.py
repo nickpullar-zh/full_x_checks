@@ -161,9 +161,19 @@ class AccountingPrinciples(BaseStrategy):
             "Accounting Principles Comparison",
             files["timestamp"],
         )
+        df_summary = self.build_comparison_summary(
+            df_compare, "Match",
+            volumes=[("X-Checks in scope", len(xchecks)),
+                     ("EBX rows kept", len(df_ebx)),
+                     ("FIP rows kept", len(df_fip)),
+                     ("X-Check / event pairs compared", len(df_compare))],
+            order=("Match", "MisMatch"),
+            by="Event",
+        )
         self.write_excel_output(
             output_path=out_path,
             sheets={
+                "Summary":    df_summary,
                 "EBX":        df_ebx,
                 "FIP":        df_fip,
                 "Comparison": df_compare,

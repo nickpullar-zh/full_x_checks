@@ -95,7 +95,15 @@ class Conditions(BaseStrategy):
             files["timestamp"],
         )
 
+        df_summary = self.build_comparison_summary(
+            results_df, "Comparison",
+            volumes=[("Working sheet rows", len(working_df)),
+                     ("FIP rows (processed)", len(fip_processed)),
+                     ("X-Check|Condition pairs compared", len(results_df))],
+            order=("Matched", "Not Matched"),
+        )
         sheets = OrderedDict([
+            ("Summary",       df_summary),
             ("Working Sheet", working_df),
             ("FIP Data",      fip_processed),
             ("Comparison",    results_df),
