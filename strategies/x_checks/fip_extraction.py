@@ -11,7 +11,8 @@ from enum import Enum, auto
 from itertools import groupby
 import re
 
-from .variable_builder import build_variables_string, normalise_version
+from .subassignments import FixedMovementText
+from .variable_builder import build_variables_string, build_variable_name, normalise_version
 
 
 class _ParseState(Enum):
@@ -36,6 +37,8 @@ _FS_ACCT_BREAK   = '|-FS Account |'           # break between variable groups
 # 'excl'-like prefix. The prefix must START with 'ex'/'ecx' so a legitimate name
 # ending (e.g. '...LOBs') is never swallowed.
 _EXCL_PREFIX = r'e\s*(?:c\s*x\s*l|x\s*l\s*c|x\s*(?:c\s*)?l|x\s*c)'
+# Movement-type text in a variable name (SubA Type): ToM/TOM, or ALC, VAR, MAT, REX, VLT, GRC.
+_MOVE_RE = re.compile(r'ToM|TOM|MAT|ALC|REX|VAR|VLT|GRC')
 _EXCL_TEXT_RE = re.compile(
     rf'{_EXCL_PREFIX}\s*\.?\s*acc\s*\.?\s*type|acc\s*\.?\s*type|{_EXCL_PREFIX}',
     re.IGNORECASE,
@@ -61,13 +64,13 @@ def _canonical_var_name(var_name: str, types: list[str]) -> str:
     if excl_match:
         base = var_name[:excl_match.start()]
         rest = var_name[excl_match.start():]
-        tom_match = re.search(r'ToM|TOM', rest)
+        tom_match = _MOVE_RE.search(rest)
         tom_part = rest[tom_match.start():] if tom_match else ''
         return base + suffix + tom_part
 
     if not suffix:
         return var_name
-    tom_match = re.search(r'ToM|TOM', var_name)
+    tom_match = _MOVE_RE.search(var_name)
     if tom_match:
         return var_name[:tom_match.start()] + suffix + var_name[tom_match.start():]
     return var_name + suffix
@@ -108,13 +111,49 @@ def _build_versioned_formula(formula: str, variables: dict) -> str:
     )
 
 
-def _build_excl_formula(formula: str, variables: dict) -> str:
+def typed_movement_text(var_data: dict) -> str:
     """
-    Builds FIP Formula (Excl) by canonicalising each variable's name. A variable
-    is rewritten when it has @2A@ Account Type rows (replace with mechanical
-    excl.acc.type=N) OR when its name contains pre-written excl/exl text
-    (strip the unreliable text, keep only the mechanical addition). The version
-    (if any) is appended last so it always ends the name.
+    Movement text (ToM, ALC, VAR, MAT, REX, VLT, GRC) typed in the FIP variable name itself.
+    The FS account(s) and any exclusion text are removed first so letters inside them are
+    never mistaken for movement text. TOM -> ToM. Defaults to 'ToM' when none is typed.
+    This is deliberately NOT looked up in the GCoA: FIP must be read from the FIP file.
+    """
+    rest = var_data.get('Variable', '')
+    for acct in sorted({a for a in var_data.get('FSAccounts', []) if a}, key=len, reverse=True):
+        rest = rest.replace(acct, '', 1) if acct in rest else rest
+    m = _EXCL_TEXT_RE.search(rest)
+    if m:
+        rest = rest[:m.start()] + re.sub(r'^[\s=\d,]*', '', rest[m.end():])
+    mv = re.search(r'ToM|MAT|ALC|REX|VAR|VLT|GRC', rest, re.IGNORECASE)
+    if not mv:
+        return 'ToM'
+    t = mv.group(0).upper()
+    return 'ToM' if t == 'TOM' else t
+
+
+def _structured_name(var_data: dict) -> str | None:
+    """
+    Variable name built purely from the parsed FIP fields (FS accounts, exclusion account
+    types, movement types, version) using the same builder as EBX, so the exclusion text is
+    always in the same position however the typed name was written. None when no FS account
+    was parsed (the caller then falls back to the text-derived name).
+    """
+    accounts = [a for a in var_data.get('FSAccounts', []) if a]
+    if not accounts:
+        return None
+    return build_variable_name(
+        accounts, var_data.get('MovementTypes', []), var_data.get('Version', ''),
+        var_data.get('ExclAccountTypes', []), FixedMovementText(typed_movement_text(var_data)),
+    )
+
+
+def _build_excl_formula(formula: str, variables: dict, stats: dict | None = None) -> str:
+    """
+    Builds FIP Formula (Excl). Each variable name is REBUILT from the structured FIP
+    values (see _structured_name) instead of editing the typed text, so formulas match
+    regardless of how the text name was written. Variables with no parsed FS account fall
+    back to the text-derived canonical name. When `stats` is given, 'names_rebuilt' is
+    incremented for every name whose rebuilt form differs from the text-derived one.
     """
     renames = {}
     for var_data in variables.values():
@@ -122,11 +161,15 @@ def _build_excl_formula(formula: str, variables: dict) -> str:
         var_name = var_data['Variable']
         has_excl = bool(_EXCL_TEXT_RE.search(var_name))
         canonical = _canonical_var_name(var_name, types) if (types or has_excl) else var_name
-        renames[var_name] = _versioned_name(canonical, var_data)
+        text_name = _versioned_name(canonical, var_data)
+        rebuilt = _structured_name(var_data)
+        renames[var_name] = rebuilt if rebuilt else text_name
+        if rebuilt and rebuilt != text_name and stats is not None:
+            stats['names_rebuilt'] = stats.get('names_rebuilt', 0) + 1
     return _rename_variables(formula, renames)
 
 
-def extract_fip(fip_text: str, x_check_list: list[str]) -> list[dict]:
+def extract_fip(fip_text: str, x_check_list: list[str], stats: dict | None = None) -> list[dict]:
     """
     Main entry point. Parses FIP text and returns a list of dicts:
     [{"X-Check No.": ..., "FIP Formula": ..., "FIP Variables": ...}, ...]
@@ -134,12 +177,17 @@ def extract_fip(fip_text: str, x_check_list: list[str]) -> list[dict]:
     Args:
         fip_text:       The raw merged FIP text content (already in memory)
         x_check_list:   List of X-Check numbers to search for (from EBX file)
+        stats:          Optional dict; 'names_rebuilt' is set to the number of variable
+                        names whose structured rebuild differs from the typed text name
+
+        (The movement text in rebuilt names is read from the FIP variable name itself,
+        never from the GCoA, so FIP and EBX stay independent.)
 
     Returns:
         List of dicts, one per X-Check found in the FIP text
     """
     clean_lines = _clean_text(fip_text)
-    results = _parse_x_checks(clean_lines, x_check_list)
+    results = _parse_x_checks(clean_lines, x_check_list, stats)
     return results
 
 
@@ -180,7 +228,7 @@ def _replace_multiple_occurrence(string: str, ch: str) -> str:
     return new_str
 
 
-def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str]) -> list[dict]:
+def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str], stats: dict | None = None) -> list[dict]:
     """
     Iterates through cleaned lines, finds each X-Check block,
     extracts formula and variables.
@@ -242,12 +290,13 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str]) -> lis
                     "fs_accounts": value['FSAccounts'],
                     "movement_types": value['MovementTypes'],
                     "version": value.get('Version', ''),
+                    "movement_text": typed_movement_text(value),
                 })
 
             results.append({
                 "X-Check No.":      current_x_check,
                 "FIP Formula":         _build_versioned_formula(returned_x_check['Formula'], returned_x_check['Variables']),
-                "FIP Formula (Excl)":  _build_excl_formula(returned_x_check['Formula'], returned_x_check['Variables']),
+                "FIP Formula (Excl)":  _build_excl_formula(returned_x_check['Formula'], returned_x_check['Variables'], stats),
                 "FIP Variables":       str_output[:-1],
                 "FIP Variable (Builder)": build_variables_string(raw_variables),
             })
@@ -291,16 +340,16 @@ def _get_x_check_information(x_check_block: dict) -> dict:
 
         if state == _ParseState.FORMULA:
             if current == _BLOCK_END:
-                str_formula = str_formula.replace(' ', '').replace('MAT', 'ToM').replace('ALC', 'ToM').replace('REX', 'ToM')
+                str_formula = str_formula.replace(' ', '')
                 state = _ParseState.SEARCHING
             elif current != _SEPARATOR:
-                str_formula += current.replace('|', '').replace('MAT', 'ToM').replace('ALC', 'ToM').replace('REX', 'ToM')
+                str_formula += current.replace('|', '')
 
         elif state == _ParseState.VARIABLE:
             if current == _BLANK_LINE:
                 state = _ParseState.FS_ACCOUNT
             elif current != _SEPARATOR:
-                current = current.replace('MAT', 'ToM').replace('ALC', 'ToM').replace('REX', 'ToM')
+                current = current
                 str_variables = current.replace(' |', '').replace(' ', '')
 
         elif state == _ParseState.FS_ACCOUNT:
@@ -351,7 +400,7 @@ def _get_x_check_information(x_check_block: dict) -> dict:
                             arr_fs_accounts.append(_safe_split(current, 2))
                         else:
                             arr_fs_accounts.append(
-                                _safe_split(current, 3).replace('MAT', 'ToM').replace('ALC', 'ToM').replace('REX', 'ToM')
+                                _safe_split(current, 3)
                             )
             else:
                 # The 'Movement Type' header line itself contains the first value at token[3]

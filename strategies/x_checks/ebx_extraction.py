@@ -12,6 +12,7 @@ import re
 import pandas as pd
 
 from .variable_builder import build_variables_string, normalise_version
+from .subassignments import movement_prefix
 
 # Accounts that carry a Version (column M, 'Version Spanning Validation') are tracked
 # internally as "<account>|v<number>" so the same account under different versions stays
@@ -73,13 +74,15 @@ def _split_version(key: str) -> tuple[str, str]:
 
 
 def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
-                apply_prior_year_balance: bool = False) -> list[dict]:
+                apply_prior_year_balance: bool = False, subtypes=None) -> list[dict]:
     """
     Main entry point. Processes the EBX DataFrame and returns a list of dicts:
     [{"X-Check No.": ..., "EBX Formula": ..., "EBX Variables": ...}, ...]
 
     Args:
         df: DataFrame from the 'cross checks all' sheet
+        subtypes: SubAssignmentTypes (GCoA 'SubAssignments' sheet). Gives the text used for
+                  the movement type in variable names; plain 'ToM' when None.
 
     Returns:
         List of dicts, one per X-Check number found in the EBX file
@@ -152,7 +155,7 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
             # Group accounts into variables
             dict_variables = _group_accounts(dict_account)
             # Create variable definitions from groups
-            dict_variables_output = _create_variable(dict_variables)
+            dict_variables_output = _create_variable(dict_variables, subtypes)
 
             dict_formula_variables = []
 
@@ -193,18 +196,20 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
             # one of its constituent accounts had Exclude Account Type set in its row.
             # Variables whose accounts all have no excl entry are left as-is.
             excl_by_variable: dict = {}
+            move_pos_by_variable: dict = {}
             for value in dict_variables_output.values():
                 vname = value['Variable-Name']
                 for acct in value.get('Accounts', []):
                     if acct in excl_by_account:
                         excl_by_variable[vname] = excl_by_account[acct]
+                        move_pos_by_variable[vname] = value.get('Move-Pos')
                         break
 
             if excl_by_variable:
-                def _rewrite(_m, _map=excl_by_variable):
+                def _rewrite(_m, _map=excl_by_variable, _pos=move_pos_by_variable):
                     fn, arg = _m.group(1), _m.group(2)
                     sfx = _map.get(arg, '')
-                    return f'{fn}({_insert_excl_suffix(arg, sfx)})' if sfx else _m.group(0)
+                    return f'{fn}({_insert_excl_suffix(arg, sfx, _pos.get(arg))})' if sfx else _m.group(0)
                 str_formula_excl = re.sub(
                     r'(VAL_YTD|QU_YTD|LC_YTD)\(([^)]+)\)',
                     _rewrite,
@@ -221,7 +226,7 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
                 }
                 for item in dict_variables.values()
             ]
-            str_output_string = build_variables_string(raw_variables)
+            str_output_string = build_variables_string(raw_variables, subtypes)
 
             results.append({
                 "X-Check No.":     str_name,
@@ -271,12 +276,17 @@ def _get_excl_acc_type_suffix(row) -> str:
     return f'excl.acc.type={m.group(1)}' if m else ''
 
 
-def _insert_excl_suffix(var_name: str, suffix: str) -> str:
+def _insert_excl_suffix(var_name: str, suffix: str, move_pos: int | None = None) -> str:
     """
     Inserts the excl.acc.type=N suffix into the variable name immediately after
-    the FS Account portion — i.e. before any ToM/TOM movement-type segment.
+    the FS Account portion — i.e. before the movement-type segment.
     Mirrors FIP placement (e.g. OAN_00277ffexcl.acc.type=2ToM660ff).
+    `move_pos` is the index where the movement-type segment starts (recorded when the name
+    was built, so it works for any movement text: ToM, ALC, VAR, ...). Without it the
+    segment is located by searching for ToM/TOM.
     """
+    if move_pos is not None:
+        return var_name[:move_pos] + suffix + var_name[move_pos:]
     m = re.search(r'ToM|TOM', var_name)
     if m:
         return var_name[:m.start()] + suffix + var_name[m.start():]
@@ -472,7 +482,7 @@ def _group_accounts(dict_account: dict) -> dict:
     return dict_groups
 
 
-def _create_variable(dict_groups: dict) -> dict:
+def _create_variable(dict_groups: dict, subtypes=None) -> dict:
     """
     Creates variable definitions from grouped accounts.
     Preserves original logic from create_variable() exactly.
@@ -492,10 +502,14 @@ def _create_variable(dict_groups: dict) -> dict:
         if len(item['Accounts']) > 1:
             str_variable_name = str_variable_name + 'ff'
 
-        # Add ToM if subassignment exists
+        # Add the movement type (SubA Type from the GCoA, e.g. ToM/ALC/VAR) if a subassignment exists
+        move_pos = None
         if item['SubAccounts'] != ['']:
             if item['SubAccounts'] != []:
-                str_variable_name = str_variable_name + 'ToM' + sorted(item['SubAccounts'])[0].replace('.0', '')
+                move_pos = len(str_variable_name)
+                first_sub = sorted(item['SubAccounts'])[0]
+                str_variable_name = (str_variable_name + movement_prefix(subtypes, first_sub)
+                                     + first_sub.replace('.0', ''))
             if len(item['SubAccounts']) > 1:
                 str_variable_name = str_variable_name + 'ff'
 
@@ -505,6 +519,7 @@ def _create_variable(dict_groups: dict) -> dict:
             str_variable_name += 'v' + version
 
         this_variable['Variable-Name'] = str_variable_name
+        this_variable['Move-Pos'] = move_pos
         this_variable['Variable-Output'] = 'Name:' + str_variable_name
         this_variable['Accounts'] = item['Accounts']
 

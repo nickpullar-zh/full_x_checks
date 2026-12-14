@@ -398,6 +398,15 @@ def _make_xc_gcoa():
             ["ACC001", "FS", "Standard FS account"],
         ],
     )
+    ws2 = wb.create_sheet("SubAssignments")
+    _write_rows(ws2,
+        ["Key", "SubA Type", "Status SubA"],
+        [
+            ["AA", "TOM", "Active"],
+            ["BB", "TOM", "Active"],
+            ["CC", "REX", "Active"],
+        ],
+    )
     wb.save(OUT / "xc_gcoa.xlsx")
     print("  wrote xc_gcoa.xlsx")
 

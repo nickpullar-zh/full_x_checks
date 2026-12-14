@@ -4,6 +4,7 @@ from strategies.base_strategy import BaseStrategy, UploadTaskConfig
 from .ebx_extraction import extract_ebx, LC_OVERRIDE_X_CHECKS
 from .fip_extraction import extract_fip
 from .compare import compare
+from .subassignments import load_subassignment_types, SHEET_NAME as SUBASSIGN_SHEET
 from .x_check_no_selection import select_x_check_nos
 from .grouped_mismatches import (
     build_grouped_mismatches, format_grouped_sheets, GROUPED_SHEET, CATEGORIES_SHEET,
@@ -28,15 +29,17 @@ class XChecks(BaseStrategy):
         if files.get("process_only_differences", False):
             in_scope = self._write_x_check_no_list(loaded_files, files) or []
 
-        # 1. Load GCoA QU accounts (optional)
-        qu_accounts: set = set()
+        # 1. GCoA workbook (required): QU accounts and the SubAssignments (movement type) lookup
+        from exceptions import FileLoadError
         gcoa_df = loaded_files.get("GCoA Publication File")
-        if gcoa_df is not None:
-            qu_mask = gcoa_df["Data type"].astype(str).str.strip() == "QU"
-            qu_accounts = set(gcoa_df.loc[qu_mask, "Account ID"].astype(str).str.strip())
-            self.log_step(self.log, "GCoA", "QU accounts loaded", len(qu_accounts))
-        else:
-            self.log_step(self.log, "GCoA", "No GCoA file provided — QU_YTD substitution skipped", 0)
+        gcoa_path = (files.get("files") or {}).get("GCoA Publication File")
+        if gcoa_df is None or not gcoa_path:
+            raise FileLoadError("The GCoA Publication File is required. Please select it and try again.")
+        qu_mask = gcoa_df["Data type"].astype(str).str.strip() == "QU"
+        qu_accounts = set(gcoa_df.loc[qu_mask, "Account ID"].astype(str).str.strip())
+        self.log_step(self.log, "GCoA", "QU accounts loaded", len(qu_accounts))
+        subtypes = load_subassignment_types(gcoa_path)
+        self.log_step(self.log, "GCoA", f"Sub Assignments loaded from '{SUBASSIGN_SHEET}' sheet", len(subtypes.mapping))
 
         # 2. Extract EBX
         self.log_step(self.log, "EBX", "Extracting from publication file...", 0)
@@ -44,6 +47,7 @@ class XChecks(BaseStrategy):
             loaded_files["X-Checks Publication File"],
             qu_accounts=qu_accounts,
             apply_prior_year_balance=files.get("apply_prior_year_balance", False),
+            subtypes=subtypes,
         )
         self.log_step(self.log, "EBX", "X-Checks extracted", len(ebx_results))
         n_lc = sum(1 for r in ebx_results if r["X-Check No."] in LC_OVERRIDE_X_CHECKS)
@@ -61,8 +65,19 @@ class XChecks(BaseStrategy):
             if str(x) not in ("nan", "", "NaN", "None")
         ))
         self.log_step(self.log, "FIP", "Extracting from FIP text...", len(x_check_list))
-        fip_results = extract_fip(loaded_files["FIP File"], x_check_list)
+        fip_stats = {}
+        fip_results = extract_fip(loaded_files["FIP File"], x_check_list, fip_stats)
         self.log_step(self.log, "FIP", "X-Checks extracted", len(fip_results))
+        self.log_step(self.log, "FIP", "Variable names rebuilt from FIP fields (differ from typed text name)",
+                      fip_stats.get("names_rebuilt", 0))
+
+        # Every movement type must resolve to a SubA Type in the GCoA; any that do not are
+        # named in the log and fall back to 'ToM' (so this is never a silent substitution).
+        self.log_step(self.log, "GCoA", "Movement types resolved to a SubA Type", len(subtypes.found))
+        if subtypes.missing:
+            self.log_step(self.log, "GCoA",
+                          "Movement types NOT found in SubAssignments (treated as ToM): "
+                          + ", ".join(sorted(subtypes.missing)), len(subtypes.missing))
 
         # 4. Compare and sort — matches old Compare_Files.py "All Data" sheet sort order
         self.log_step(self.log, "Comparison", "Comparing EBX and FIP...", 0)

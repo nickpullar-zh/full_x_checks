@@ -198,7 +198,7 @@ TEST_CASES = [
         "Four fields present:\n"
         f"1. 'FIP File' (.txt)\n"
         f"2. 'X-Checks Publication File' (.xlsx, default sheet: '{SHEETS['xc_pub']}')\n"
-        f"3. 'GCoA Publication File' (.xlsx, optional)\n"
+        f"3. 'GCoA Publication File' (.xlsx, REQUIRED)\n"
         f"4. 'Known Exception List' (.xlsx, optional)\n"
         "One experimental checkbox: 'Apply Prior Year Balance Formula', unchecked by default. "
         "(No 'Apply Version Spanning Validation' checkbox - version handling is always on.)\n"

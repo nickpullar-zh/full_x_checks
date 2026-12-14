@@ -143,7 +143,7 @@ TEST_CASES = [
         "Four fields present:\n"
         "1. 'FIP File' (.txt)\n"
         "2. 'X-Checks Publication File' (.xlsx, default sheet: cross checks all)\n"
-        "3. 'GCoA Publication File' (.xlsx, optional)\n"
+        "3. 'GCoA Publication File' (.xlsx, REQUIRED)\n"
         "4. 'Known Exception List' (.xlsx, optional)\n"
         "One experimental checkbox ('Apply Prior Year Balance Formula') unchecked by default; no Version Spanning checkbox. "
         "'Process only differences' present and checked by default.",
@@ -550,7 +550,7 @@ TEST_CASES = [
         f"All fixture files. 'Process only differences' unchecked.\n"
         f"• X-Checks Publication File: {F}\\xc_pub.xlsx\n"
         f"• FIP File: {F}\\xc_fip.txt\n"
-        f"• GCoA Publication File: {F}\\xc_gcoa.xlsx  (optional)\n"
+        f"• GCoA Publication File: {F}\\xc_gcoa.xlsx  (required)\n"
         f"• FIP File (ZQ9_VALFLDGR): {F}\\gb_fip_ZQ9_VALFLDGR.xlsx\n"
         f"• Mapping File: {F}\\gb_mapping.txt\n"
         f"• Validation Methods File: {F}\\validation_methods.xlsx\n"
@@ -568,7 +568,7 @@ TEST_CASES = [
         "  GB — Comparison        14 rows  (matches FX-12)\n"
         "  AP — Comparison        11 rows  (matches FX-17)\n"
         "  Cond — Comparison      16 rows  (matches FX-22)\n\n"
-        "Note: GCoA file is optional — if omitted, XC_QU_YTD uses VAL_YTD (Match). "
+        "Note: GCoA file is required (QU accounts + 'SubAssignments' sheet for movement-type text). "
         "If supplied, XC_QU_YTD uses QU_YTD (MisMatch vs FIP), giving 17 Matched and 8 MisMatched instead.\n\n"
         "Single 'Processing Log' sheet at the end.",
     ),

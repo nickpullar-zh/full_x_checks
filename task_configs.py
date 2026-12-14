@@ -37,8 +37,7 @@ X_CHECKS_UPLOAD_CONFIG = UploadTaskConfig(
         FileFieldConfig(
             label="GCoA Publication File",
             file_types=[("Excel Files", "*.xlsx")],
-            required=False,
-            description="The X-Checks Publication file with the 'GCoA Base account table' sheet. If the file is not uploaded, no QU values can be returned",
+            description="The GCoA workbook. Required: the 'GCoA Base account table' sheet gives the QU accounts and the 'SubAssignments' sheet gives the movement type text (SubA Type) used in variable names",
             default_sheet="GCoA Base account table"
         ),
         FileFieldConfig(

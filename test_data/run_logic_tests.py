@@ -20,7 +20,9 @@ from strategies.x_checks.fip_extraction import extract_fip
 from strategies.x_checks.compare import compare as xc_compare
 
 ebx_df = pd.read_excel(F / 'xc_pub.xlsx', sheet_name='cross checks all')
-ebx_results = extract_ebx(ebx_df)
+from strategies.x_checks.subassignments import load_subassignment_types
+subtypes = load_subassignment_types(F / 'xc_gcoa.xlsx')
+ebx_results = extract_ebx(ebx_df, subtypes=subtypes)
 xc_list = sorted(set(str(x) for x in ebx_df['X-Check No.'].tolist()
                      if str(x) not in ('nan', '', 'None')))
 fip_text = (F / 'xc_fip.txt').read_text(encoding='utf-8')

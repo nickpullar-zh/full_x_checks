@@ -70,6 +70,26 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.9 — GCoA workbook required; movement-type text in variable names comes from SubAssignments "SubA Type" (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/subassignments.py`: new module. Loads the GCoA `SubAssignments` sheet (`Key` -> `SubA Type`) and gives the movement text for a Sub Assignment: `TOM` is written `ToM` (existing spelling), every other type upper-case (ALC, VAR, MAT, REX, VLT, GRC). A key not in the sheet falls back to `ToM` and is recorded. Missing sheet/columns raise a clear error. | DONE | Replaces the hardcoded `ToM`. |
+| 2 | `variable_builder.py`, `ebx_extraction.py`: `subtypes` threaded through; EBX names use the GCoA lookup. `fip_extraction.py`: FIP does NOT use the GCoA — the movement text (ToM/ALC/VAR/MAT/REX/VLT/GRC, TOM->ToM, default ToM) is read from the typed FIP variable name itself (`typed_movement_text`, account and excl text removed first) so EBX and FIP stay independent. EBX excl text is inserted at a recorded position (`Move-Pos`) so it works for every movement text. FIP parser recognises MAT/ALC/REX/VAR/VLT/GRC as movement text in `_canonical_var_name`. | DONE | |
+| 3 | `fip_extraction.py`: removed the 4 `.replace('MAT'/'ALC'/'REX','ToM')` rewrites of typed FIP text, since EBX now emits the real type. | DONE | A FIP formula typed `ToM` against an ALC key is now a genuine mismatch. |
+| 4 | `x_checks.py`: GCoA Publication File is mandatory (clear error if absent); logs "Sub Assignments loaded", "Movement types resolved to a SubA Type" and, if any, "Movement types NOT found in SubAssignments (treated as ToM)" with the keys. The "QU_YTD skipped" branch is removed. `task_configs.py`: GCoA field `required=True`, description updated. | DONE | Full Run reuses the same field. |
+| 5 | `build.py`: hidden import `strategies.x_checks.subassignments`. `tests/test_subassignments.py`: 6 tests. Fixture `xc_gcoa.xlsx` gains a `SubAssignments` sheet (AA/BB=TOM, CC=REX); `run_logic_tests.py` loads it. `version.py`: bump to `1.2.9`. | DONE | Logic suites 78/22/26/26 and all unit tests pass. Real Q4 vs v1.2.7 code: no row regresses; Formula Match 3 rows MisMatch->Match, Formula Match (Excl) 6 rows MisMatch->Match, Variables Match unchanged; 0 movement types missing from SubAssignments (427 resolved). EXE not rebuilt. |
+| 6 | `docs/generate_fixture_uat.py`, `generate_full_app_uat.py`: GCoA described as required. | DONE | Docs-only. `.xlsx` plans not regenerated. |
+
+### v1.2.8 — FIP Formula (Excl) rebuilt from structured FIP fields, not edited text (2026-12-14)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/variable_builder.py`: `_build_variable_name` takes optional `excl_types` and inserts `excl.acc.type=N` (numeric sort, comma-joined) after the account/`ff` and before `ToM`; add public `build_variable_name` and `excl_suffix`. | DONE | Same builder shape as EBX, so the exclusion text is always in the same relative position. `FIP Variable (Builder)` column unchanged. |
+| 2 | `strategies/x_checks/fip_extraction.py`: `_build_excl_formula` now names each variable from the parsed FIP fields (FS accounts, exclusion account types, movement types, Version line) via `_structured_name`. Typed text is only used as a fallback when no FS account was parsed. Raw `FIP Formula` is unchanged. | DONE | Eccentric typed names (excl text after ToM, misspellings, spacing) all give the same rebuilt name. |
+| 3 | `extract_fip(..., stats=None)` counts variable names whose rebuilt form differs from the old text-derived name; `x_checks.py` logs "Variable names rebuilt from FIP fields (differ from typed text name)" with the count, so the process is not silent. | DONE | |
+| 4 | `tests/test_fip_rebuild.py`: 6 tests. `version.py`: bump to `1.2.8`. | DONE | Logic suites 78/22/26/26 pass. Real Q4 data vs v1.2.7: 120 names rebuilt; 3 rows flip Formula Match (Excl) MisMatch -> Match (AL114_70, AS601_60, LA001_09), none the other way; Formula Match and Variables Match (Builder) unchanged. EXE not rebuilt. |
+
 ### v1.2.7 — Grouped Mismatches built into every X-Checks run (2026-12-14)
 
 | # | Change | Status | Notes |
