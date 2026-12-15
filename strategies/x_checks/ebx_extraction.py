@@ -283,8 +283,11 @@ def _get_excl_acc_type_suffix(row) -> str:
     val = str(row.get('Exclude Account Type', '')).strip()
     if not val or val == 'nan':
         return ''
-    m = re.match(r'([\d,]+)', val.replace(' ', ''))
-    return f'excl.acc.type={m.group(1)}' if m else ''
+    # The cell lists every excluded type as "N - description", comma separated
+    # (e.g. "1 - 3rd, 12 - 3rd + linked, 4 - Linked"); a plain "1,4" is also accepted.
+    # Take the leading number of each item and sort numerically, as FIP's names do.
+    nums = sorted({int(n) for n in re.findall(r'(?:^|,)\s*(\d+)(?:\.0+)?\s*(?=-|,|$)', val)})
+    return f"excl.acc.type={','.join(str(n) for n in nums)}" if nums else ''
 
 
 def _insert_excl_suffix(var_name: str, suffix: str, move_pos: int | None = None) -> str:

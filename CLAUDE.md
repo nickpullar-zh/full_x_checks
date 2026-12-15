@@ -70,6 +70,13 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.16 — EBX exclusion account types: every type in the cell is used, not just the first (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/ebx_extraction.py`: `_get_excl_acc_type_suffix` read only the first number of the Exclude Account Type cell, so `1 - 3rd, 12 - 3rd + linked, 4 - Linked, 6 - Unit linked` gave `excl.acc.type=1` while FIP has `1,4,6,12` (AS202_00). It now takes the leading number of every `N - description` item (plain `1,4` still accepted), sorts numerically and joins with commas, as FIP names do. | DONE | |
+| 2 | `tests/test_excl_multi.py` (3 tests). `version.py`: bump to `1.2.16`. | DONE | Unit tests and logic suites pass (0 fail). Real Q4 vs v1.2.15: 11 EBX Formula (Excl) texts change; 9 X-Checks MisMatch -> Match, none the other way. AS202_00 now Match. EXE not rebuilt. |
+
 ### v1.2.15 — EBX formula terms follow the Excel order; each operator stays with its own variable (2026-12-15)
 
 | # | Change | Status | Notes |
