@@ -70,6 +70,15 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.18 — Conditions: FIP Only check, Condition Column, multiple values kept (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/conditions/compare.py`, `conditions.py`: new reverse check. In full-file mode, FIP `X-Check|Condition` keys that no publication row produces are added as `Comparison = "FIP Only"` (blank EBX Data, orange). Skipped in differences mode (the publication then holds only changed cells) and logged as skipped. Summary gets a `FIP Only` count. | DONE | KEL fingerprint `EBX Data` + `FIP Data` unchanged. Real Q4 full mode: 256 `CON_Q*` keys are FIP-only. |
+| 2 | Same: new `Condition Column` field on every Comparison row (which of the 5 publication columns, e.g. Applicable Quarters = column H); blank for FIP Only. Added after `Comparison` so existing KEL files keep working. Summary adds a per-column breakdown. | DONE | |
+| 3 | `strategies/conditions/extract.py`: an X-Check with several different values in one condition column lost all but the last. Every distinct value is now kept, one working row per extra value. | DONE | Real Q4 differences mode unchanged (163 pairs, 59 Not Matched); full mode +13 pairs. |
+| 4 | `test_data/generate_all_fixtures.py`, `run_cond_logic_tests.py` (36 assertions), `run_logic_tests.py` (Conditions counts 16 -> 18). `docs/generate_fixture_uat.py`: FX-22 updated (docs-only). `version.py`: bump to `1.2.18`. | DONE | Unit tests and logic suites 78/22/26/36 pass, 0 fail. The `CON_Q4` Not Matched rows are correct (FIP has no `CON_Q4` for those X-Checks). EXE not rebuilt. |
+
 ### v1.2.17 — Grouped Mismatches: Difference Explanation is the last column (2026-12-15)
 
 | # | Change | Status | Notes |

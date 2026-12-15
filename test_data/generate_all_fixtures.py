@@ -255,6 +255,10 @@ def _make_xc_pub():
     ws.append(row("COND_KEL_NO_MATCH",  app_qtrs="Q4"))
     ws.append(row("COND_REF_XC",        ref_xc_cond="COND_REF_XC", app_qtrs="Q1"))
 
+    # Same X-Check on two rows with different Applicable Quarters (multi-value)
+    ws.append(row("COND_MULTI_VAL",     app_qtrs="Q1"))
+    ws.append(row("COND_MULTI_VAL",     app_qtrs="Q2"))
+
     ws.append(row("COND_DIFF_YELLOW",   app_qtrs="Q1"))
     pending_fills.append((ws.max_row, 18, yellow_fill))  # Applicable Quarters yellow
 
@@ -740,6 +744,10 @@ def _make_cond_fip():
             ["1", "MK1", "Test", "COND_REF_XC",         "Text", "X", "Q1",       "Q"],
             ["1", "MK1", "Test", "COND_DIFF_YELLOW",    "Text", "X", "Q1",       "Q"],
             ["1", "MK1", "Test", "COND_DIFF_GREEN",     "Text", "X", "RU_NORTH", "R"],
+            ["1", "MK1", "Test", "COND_MULTI_VAL",      "Text", "X", "Q1",       "Q"],
+            ["1", "MK1", "Test", "COND_MULTI_VAL",      "Text", "X", "Q2",       "Q"],
+            # In FIP but not in the publication: reported as "FIP Only" in full mode
+            ["1", "MK1", "Test", "COND_FIP_ONLY",       "Text", "X", "Q4",       "Q"],
             # COND_NOT_MATCHED|Q2, COND_MULTI_COL|RU_OUT, COND_KEL_*, COND_DIFF_WHITE absent
         ],
     )

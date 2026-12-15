@@ -62,7 +62,28 @@ chk('COND-04b', 'COND_MULTI_COL|RU_IN = Matched',    result('COND_MULTI_COL|RU_I
 chk('COND-04c', 'COND_MULTI_COL|RU_OUT = Not Matched', result('COND_MULTI_COL|RU_OUT') == 'Not Matched', result('COND_MULTI_COL|RU_OUT'))
 
 # ── COND-05: Total row count ──────────────────────────────────────────────
-chk('COND-05', 'Full file row count = 16', len(df) == 16, f'got {len(df)}')
+chk('COND-05', 'Full file row count = 18 (publication pairs; FIP-only check off by default)', len(df) == 18, f'got {len(df)}')
+
+# ── COND-11: multi-value X-Check keeps every value ────────────────────────
+chk('COND-11a', 'Multi-value: COND_MULTI_VAL|Q1 = Matched', result('COND_MULTI_VAL|Q1') == 'Matched', result('COND_MULTI_VAL|Q1'))
+chk('COND-11b', 'Multi-value: COND_MULTI_VAL|Q2 kept and = Matched', result('COND_MULTI_VAL|Q2') == 'Matched', result('COND_MULTI_VAL|Q2'))
+
+# ── COND-12: Condition Column names the source column ─────────────────────
+def src(k):
+    r = df[df['EBX Data'] == k]
+    return r.iloc[0]['Condition Column'] if len(r) else 'MISSING'
+chk('COND-12a', 'Condition Column = Applicable Quarters', src('COND_APPL_QTRS|Q1') == 'Applicable Quarters', src('COND_APPL_QTRS|Q1'))
+chk('COND-12b', 'Condition Column = Included RUs', src('COND_INCL_RUS|RU_NORTH') == 'Included RUs', src('COND_INCL_RUS|RU_NORTH'))
+
+# ── COND-13: FIP Only (full mode yes, differences mode no) ────────────────
+df_fo, sum_fo = cond_compare(working_df, fip_proc, include_fip_only=True)
+fo = df_fo[df_fo['Comparison'] == 'FIP Only']
+chk('COND-13a', 'FIP Only: exactly COND_FIP_ONLY|Q4 reported', list(fo['FIP Data']) == ['COND_FIP_ONLY|Q4'], str(list(fo['FIP Data'])))
+chk('COND-13b', 'FIP Only: EBX Data and Condition Column blank',
+    len(fo) == 1 and fo.iloc[0]['EBX Data'] == '' and fo.iloc[0]['Condition Column'] == '', '')
+chk('COND-13c', 'FIP Only: summary count = 1, Total Pairs unchanged',
+    sum_fo.get('FIP Only') == 1 and sum_fo['Total Pairs'] == 18, str(sum_fo))
+chk('COND-13d', 'FIP Only: publication rows unchanged', len(df_fo) == 19, f'got {len(df_fo)}')
 
 # ── COND-06: Differences mode — yellow cell ───────────────────────────────
 working_diff, _ = extract_conditions(str(F / 'xc_pub.xlsx'), 'cross checks all',
@@ -85,6 +106,9 @@ chk('COND-07b', 'Diff mode: COND_DIFF_GREEN|RU_NORTH = Matched',
 # ── COND-08: Differences mode — white cell not collected ──────────────────
 chk('COND-08', 'Diff mode: COND_DIFF_WHITE|Q1 NOT collected (white cell)',
     'COND_DIFF_WHITE|Q1' not in diff_keys, '')
+
+_dfd, _sd = cond_compare(working_diff, fip_proc)
+chk('COND-13e', 'FIP Only: not reported in differences mode', 'FIP Only' not in set(_dfd['Comparison']) and 'FIP Only' not in _sd, '')
 
 # ── COND-09: FIP column renaming (process_fip) ───────────────────────────
 chk('COND-09a', 'FIP: Normal X-Check No column present after renaming',
@@ -118,6 +142,11 @@ chk('COND-10b', 'KEL: COND_APPL_QTRS|Q1 Known Exception reason populated',
 chk('COND-10c', 'KEL: COND_INCL_RUS|RU_NORTH Known Exception blank (wrong FIP Data fingerprint)',
     len(no_match) > 0 and no_match.iloc[0].get('Known Exception', '') in ('', 'nan', None),
     repr(no_match.iloc[0].get('Known Exception', '')) if len(no_match) else 'MISSING')
+fo_ann = strat._annotate_known_exceptions(
+    df_fo.copy(), str(F / 'known_exception_list.xlsx'),
+    sheet_name='Conditions', fingerprint_columns=['EBX Data', 'FIP Data'])
+chk('COND-10e', 'KEL annotation runs on a frame containing FIP Only rows',
+    fo_ann is not False and (fo_ann['Comparison'] == 'FIP Only').sum() == 1, '')
 chk('COND-10d', 'KEL note: Not Matched rows cannot be annotated (blank FIP Data fails fingerprint)',
     True, 'documented design limitation')  # informational only
 

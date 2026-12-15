@@ -65,13 +65,18 @@ class Conditions(BaseStrategy):
             self.log, "Comparison",
             "Matching X-Check|Condition pairs against FIP", 0,
         )
-        results_df, summary = compare(working_df, fip_processed)
+        include_fip_only = not process_only_differences
+        if not include_fip_only:
+            self.log_step(self.log, "Comparison",
+                          "FIP-only check skipped (differences mode: publication holds only changed cells)", 0)
+        results_df, summary = compare(working_df, fip_processed, include_fip_only)
 
         self.log_step(
             self.log, "Comparison",
             f"Pairs checked: {summary['Total Pairs']}, "
             f"Matched: {summary['Matched']}, "
-            f"Not matched: {summary['Not Matched']}",
+            f"Not matched: {summary['Not Matched']}"
+            + (f", FIP only: {summary['FIP Only']}" if include_fip_only else ""),
             summary["Total Pairs"],
         )
 
@@ -100,7 +105,8 @@ class Conditions(BaseStrategy):
             volumes=[("Working sheet rows", len(working_df)),
                      ("FIP rows (processed)", len(fip_processed)),
                      ("X-Check|Condition pairs compared", len(results_df))],
-            order=("Matched", "Not Matched"),
+            order=("Matched", "Not Matched", "FIP Only"),
+            by="Condition Column",
         )
         sheets = OrderedDict([
             ("Summary",       df_summary),
@@ -123,6 +129,7 @@ class Conditions(BaseStrategy):
             rules={
                 "Matched":     (self.FILL_GREEN, self.FONT_GREEN),
                 "Not Matched": (self.FILL_RED,   self.FONT_RED),
+                "FIP Only":    (self.FILL_ORANGE, self.FONT_ORANGE),
             },
         )
         self._apply_tab_colours(workbook)

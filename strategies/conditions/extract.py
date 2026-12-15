@@ -145,16 +145,20 @@ def extract_conditions(
     # Collect (x_check_no, condition_col_name, cell_value) tuples
     # ------------------------------------------------------------------
     # Structure: { xcheck_no: { condition_col: value_or_None } }
-    collected: dict[str, dict[str, str | None]] = {}
+    # Every distinct value is kept (an X-Check can carry several values in one
+    # condition column on different rows); first-seen order is preserved.
+    collected: dict[str, dict[str, list[str]]] = {}
 
     def _record(xcheck_no, cond_col, value):
         xcheck_no = str(xcheck_no).strip()
         if not xcheck_no:
             return
         if xcheck_no not in collected:
-            collected[xcheck_no] = {c: None for c in active_cols}
+            collected[xcheck_no] = {c: [] for c in active_cols}
         if value is not None and str(value).strip():
-            collected[xcheck_no][cond_col] = str(value).strip()
+            v = str(value).strip()
+            if v not in collected[xcheck_no][cond_col]:
+                collected[xcheck_no][cond_col].append(v)
 
     for row in ws.iter_rows(min_row=header_row_idx + 1):
         row_dict = {cell.column: cell for cell in row}
@@ -196,25 +200,23 @@ def extract_conditions(
 
     rows = []
     for xcheck_no, cond_vals in sorted(collected.items()):
-        row: dict[str, object] = {"X-Check No.": xcheck_no}
-        for cond_col in active_cols:
-            val = cond_vals.get(cond_col)
-            row[cond_col] = val if val is not None else ""
-
         # The effective X-Check No. for concat keys: use the "Reference  X-Check
         # (Condition)" value when present, otherwise fall back to "X-Check No.".
-        ref_val = cond_vals.get(_REF_XC_COL)
-        effective_xc = str(ref_val).strip() if ref_val and str(ref_val).strip() else xcheck_no
+        ref_vals = cond_vals.get(_REF_XC_COL) or []
+        effective_xc = ref_vals[0] if ref_vals else xcheck_no
 
-        # Concatenated columns: "XCheck|value" or "" if no value
-        for cond_col in active_cols:
-            val = cond_vals.get(cond_col)
-            concat_col = cond_col + " (Concat)"
-            if val and str(val).strip():
-                row[concat_col] = f"{effective_xc}|{val}"
-            else:
-                row[concat_col] = ""
-        rows.append(row)
+        # One working row per X-Check; an X-Check with several values in a column
+        # gets extra rows (the i-th value of each column goes on the i-th row).
+        n_rows = max([1] + [len(v) for v in cond_vals.values()])
+        for i in range(n_rows):
+            row: dict[str, object] = {"X-Check No.": xcheck_no}
+            for cond_col in active_cols:
+                vals = cond_vals.get(cond_col) or []
+                val = vals[i] if i < len(vals) else ""
+                row[cond_col] = val
+                # Concatenated columns: "XCheck|value" or "" if no value
+                row[cond_col + " (Concat)"] = f"{effective_xc}|{val}" if val else ""
+            rows.append(row)
 
     # Ensure all 5 condition cols present even if some were missing from file
     all_cond_cols = CONDITION_COLS

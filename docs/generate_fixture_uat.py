@@ -471,7 +471,8 @@ TEST_CASES = [
         f"FIP File (ZQ9_VALMETH): {F}\\cond_fip_ZQ9_VALMETH.xlsx  (sheet: FIP Conditions)\n"
         "'Process only differences' unchecked.",
         "Uncheck 'Process only differences'. Load the files and click Proceed.",
-        "Comparison sheet contains exactly 16 rows (one per non-blank condition cell value).\n"
+        "Comparison sheet contains exactly 19 rows (18 publication pairs + 1 FIP Only row).\n"
+        "Columns: EBX Data, FIP Data, Comparison, Condition Column (which publication column the key came from).\n"
         "Verify each row by EBX Data, FIP Data, and Comparison:\n\n"
         "  COND_APPL_QTRS|Q1        FIP=COND_APPL_QTRS|Q1        Matched   (Applicable Quarters column)\n"
         "  COND_DIFF_GREEN|RU_NORTH FIP=COND_DIFF_GREEN|RU_NORTH  Matched   (Included RUs col, green cell)\n"
@@ -488,6 +489,9 @@ TEST_CASES = [
         "  COND_NOT_MATCHED|Q2      FIP=(blank)                   Not Matched (Applicable Quarters value not in FIP)\n"
         "  COND_REF_XC|COND_REF_XC FIP=(blank)                   Not Matched (Reference X-Check col value itself)\n"
         "  COND_REF_XC|Q1          FIP=COND_REF_XC|Q1            Matched   (Applicable Quarters using ref override)\n"
+        "  COND_MULTI_VAL|Q1        FIP=COND_MULTI_VAL|Q1         Matched   (same X-Check on two rows: both values kept)\n"
+        "  COND_MULTI_VAL|Q2        FIP=COND_MULTI_VAL|Q2         Matched   (second value of the same X-Check)\n"
+        "  (blank)                  FIP=COND_FIP_ONLY|Q4          FIP Only  (orange; key is in FIP but not in the publication; full-file mode only)\n"
         "  REF_BASE|REF_BASE        FIP=(blank)                   Not Matched (GB_REF_XC_KEY row: Reference X-Check (Condition)=REF_BASE;\n"
         "                                                                       Conditions picks up this cell value; no FIP entry)\n\n"
         "Key logic to verify:\n"
@@ -567,7 +571,7 @@ TEST_CASES = [
         "  XC — Not Found Data     7 rows\n"
         "  GB — Comparison        14 rows  (matches FX-12)\n"
         "  AP — Comparison        11 rows  (matches FX-17)\n"
-        "  Cond — Comparison      16 rows  (matches FX-22)\n\n"
+        "  Cond — Comparison      19 rows  (matches FX-22; includes 1 FIP Only row)\n\n"
         "Note: GCoA file is required (QU accounts + 'SubAssignments' sheet for movement-type text). "
         "If supplied, XC_QU_YTD uses QU_YTD (MisMatch vs FIP), giving 17 Matched and 8 MisMatched instead.\n\n"
         "Single 'Processing Log' sheet at the end.",
