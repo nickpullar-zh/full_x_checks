@@ -79,8 +79,8 @@ def build_fip_tree(fip_df: pd.DataFrame) -> dict:
                             fip_df["Normal X-Check No"].astype(str).str.strip(),
                             fip_df["Condition No"].astype(str).str.strip()):
         if xc and cond:
-            lst = tree.setdefault((mk, xc), [])
-            if cond not in lst:
+            lst = tree.setdefault((mk, xc.upper()), [])
+            if cond.upper() not in [c.upper() for c in lst]:
                 lst.append(cond)
     return tree
 
@@ -101,6 +101,8 @@ def walk(tree: dict, name: str, wanted: str | None = None):
     by_name: dict = {}
     for (mk, n) in tree:
         by_name.setdefault(n, []).append(mk)
+    name = name.upper()
+    wanted = wanted.upper() if wanted is not None else None
     for mk in sorted(by_name.get(name, [])):
         stack = [(name, [name])]
         seen = {name}
@@ -108,20 +110,21 @@ def walk(tree: dict, name: str, wanted: str | None = None):
             node, path = stack.pop()
             for cond in tree.get((mk, node), []):
                 p = path + [cond]
-                if wanted is None or cond == wanted:
+                if wanted is None or cond.upper() == wanted:
                     paths.append((mk, p))
                     if wanted is not None:
                         continue
-                if cond in seen:
+                cu = cond.upper()
+                if cu in seen:
                     continue
-                seen.add(cond)
-                if (mk, cond) in tree:
-                    stack.append((cond, p))
+                seen.add(cu)
+                if (mk, cu) in tree:
+                    stack.append((cu, p))
                 elif cond not in tops:
                     tops.append(cond)
     return paths, tops
 
 
 def resolve(tree: dict, name: str, wanted: str) -> list:
-    """Paths (MK, [name, ..., wanted]) from name to wanted; [] if none."""
+    """Paths (MK, [name, ..., wanted]) from name to wanted; [] if none. Case-insensitive."""
     return walk(tree, name, wanted)[0]

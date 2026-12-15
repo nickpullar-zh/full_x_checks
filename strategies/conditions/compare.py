@@ -33,8 +33,8 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
         summary     — {"Total Pairs": n, "Matched (TRUE)": n, "Not Matched (FALSE)": n}
     """
     fip_keys: set[str] = set(
-        fip_df[CONCAT_COL].dropna().astype(str).str.strip()
-    ) - {""}
+        fip_df[CONCAT_COL].dropna().astype(str).str.strip().str.upper()
+    ) - {""}  # matching is case-insensitive
 
     # X-Check -> conditions FIP holds for it, to say why a key did not match.
     fip_conds: dict[str, list[str]] = {}
@@ -42,19 +42,19 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
         for xc, cond in zip(fip_df["Normal X-Check No"].astype(str).str.strip(),
                             fip_df["Condition No"].astype(str).str.strip()):
             if xc and cond:
-                fip_conds.setdefault(xc, [])
-                if cond not in fip_conds[xc]:
-                    fip_conds[xc].append(cond)
+                fip_conds.setdefault(xc.upper(), [])
+                if cond.upper() not in [c.upper() for c in fip_conds[xc.upper()]]:
+                    fip_conds[xc.upper()].append(cond)
 
     tree = build_fip_tree(fip_df) if "MK" in fip_df.columns else {}
 
     def _describe(key: str) -> str:
         xc = key.partition("|")[0]
-        if xc not in fip_conds:
+        if xc.upper() not in fip_conds:
             return "X-Check number not in FIP"
         _, tops = walk(tree, xc)
-        txt = "ValidRule not in FIP (FIP has: " + ", ".join(sorted(fip_conds[xc])) + ")"
-        tops = [t for t in tops if t not in fip_conds[xc]]  # deeper nodes only
+        txt = "ValidRule not in FIP (FIP has: " + ", ".join(sorted(fip_conds[xc.upper()])) + ")"
+        tops = [t for t in tops if t.upper() not in {c.upper() for c in fip_conds[xc.upper()]}]  # deeper nodes only
         if tops:
             txt += "; no FIP rows for: " + ", ".join(sorted(tops))
         return txt
@@ -79,8 +79,8 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
             if not ebx_val:
                 continue  # no condition value for this X-Check/column — skip
 
-            ebx_keys.add(ebx_val)
-            direct = ebx_val in fip_keys
+            ebx_keys.add(ebx_val.upper())
+            direct = ebx_val.upper() in fip_keys
             via = "" if direct else _via_parent(ebx_val)
             found = direct or bool(via)
             if via:
@@ -106,17 +106,17 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
             for cond_col in CONDITION_COLS:
                 v = str(row.get(cond_col + " (Concat)", "")).strip()
                 if v:
-                    ebx_keys.add(v)
+                    ebx_keys.add(v.upper())
         # Expand every FIP root (a name never used as a Condition No) through
         # the tree, so intermediate nodes are not reported as FIP Only.
-        cond_nos = {c for lst in tree.values() for c in lst}
+        cond_nos = {c.upper() for lst in tree.values() for c in lst}
         roots = {n for (_, n) in tree} - cond_nos
         has_rows = {n for (_, n) in tree}
         expanded = set()
         for r in roots:
             for _, p in walk(tree, r)[0]:
-                if p[-1] not in has_rows:  # leaf conditions only, not intermediate nodes
-                    expanded.add(f"{r}|{p[-1]}")
+                if p[-1].upper() not in has_rows:  # leaf conditions only, not intermediate nodes
+                    expanded.add(f"{r}|{p[-1]}".upper())
         for key in sorted((expanded or fip_keys) - ebx_keys):
             result_rows.append({
                 "EBX Data": "", "FIP Data": key,

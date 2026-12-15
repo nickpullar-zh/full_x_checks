@@ -70,6 +70,13 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.21 — Conditions: comparison is case-insensitive (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/conditions/compare.py`, `fip.py`: key matching, the FIP tree walk, the FIP-only check and the descriptions ignore case (`L179_00\|CON_LoBLIF` now matches FIP `CON_LOBLIF`). Displayed values keep the publication's spelling; FIP Only keys show upper case. | DONE | |
+| 2 | `tests/test_fip_tree.py`: case-insensitive compare test. `version.py`: bump to `1.2.21`. | DONE | Unit tests 63/0, logic suites 78/22/26/50 pass. EXE not rebuilt. |
+
 ### v1.2.20 — Conditions: recursive (tree) lookup in FIP (2026-12-15)
 
 | # | Change | Status | Notes |
