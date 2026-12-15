@@ -5,12 +5,12 @@ One flat table (Section | Measure | Count) so it converts cleanly to an Excel ta
   1. Volumes: EBX cross checks, formulas extracted from EBX, X-Checks found in FIP, X-Checks compared.
   2. Overall result: every compared X-Check counted ONCE (counts add up to the total).
      Not Found beats MisMatch beats Matched (with exceptions) beats Match.
-  3. Per match column: how many X-Checks are Match / MisMatch / MisMatch (Excepted) / Not Found.
+  3. Per result column: how many X-Checks are Match / MisMatch / MisMatch (Excepted) / Not Found.
 """
 import pandas as pd
 
 SUMMARY_SHEET = "Summary"
-MATCH_COLS = ("Formula Match", "Formula Match (Excl)", "Variables Match", "Variables Match (Builder)")
+MATCH_COLS = ("Result - Formula", "Result - Variables")
 _ORDER = ("Match", "MisMatch (Excepted)", "MisMatch", "Not Found")
 
 
@@ -35,7 +35,7 @@ def build_summary(n_ebx_checks: int, n_ebx_formulas: int, n_fip_found: int,
         ("Volumes", "EBX X-Checks with a formula extracted", n_ebx_formulas),
         ("Volumes", "X-Checks found in the FIP file", n_fip_found),
         ("Volumes", "X-Checks compared", total),
-        ("Overall result (each X-Check counted once)", "Match - all four comparisons match", int(matched.sum())),
+        ("Overall result (each X-Check counted once)", "Match - all comparisons match", int(matched.sum())),
         ("Overall result (each X-Check counted once)", "Match - only known exceptions differ", int(excepted.sum())),
         ("Overall result (each X-Check counted once)", "MisMatch - at least one comparison differs (none Not Found)", int(mismatch.sum())),
         ("Overall result (each X-Check counted once)", "Not Found - at least one comparison has no FIP match", int(not_found.sum())),

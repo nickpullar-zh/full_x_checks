@@ -3,7 +3,7 @@ import pandas as pd
 from strategies.base_strategy import BaseStrategy, UploadTaskConfig
 from .ebx_extraction import extract_ebx, LC_OVERRIDE_X_CHECKS
 from .fip_extraction import extract_fip
-from .compare import compare
+from .compare import compare, add_complete_columns, hide_original_columns, RESULT_COLS
 from .subassignments import load_subassignment_types, SHEET_NAME as SUBASSIGN_SHEET
 from .x_check_no_selection import select_x_check_nos
 from .summary_sheet import build_summary, SUMMARY_SHEET
@@ -111,36 +111,41 @@ class XChecks(BaseStrategy):
         df_comparison = result
 
         # 6. Build filtered views of the Comparison
-        MATCH_COLS = ("Formula Match", "Formula Match (Excl)", "Variables Match", "Variables Match (Builder)")
+        # Original four match columns: used for the (hidden) MisMatched Data sheet, as before.
+        ORIG_MATCH_COLS = ("Formula Match", "Formula Match (Excl)", "Variables Match", "Variables Match (Builder)")
+        # Visible, most complete result columns (copies of the Excl / Builder results)
+        df_comparison = add_complete_columns(df_comparison)
 
-        def _any_col(df, values):
-            """True for rows where ANY of the 4 match columns contains one of `values`."""
+        def _any_col(df, values, cols):
+            """True for rows where ANY of `cols` contains one of `values`."""
             mask = pd.Series(False, index=df.index)
-            for col in MATCH_COLS:
+            for col in cols:
                 if col in df.columns:
                     mask |= df[col].isin(values)
             return mask
 
-        def _all_col(df, values):
-            """True for rows where ALL of the 4 match columns contain one of `values`."""
+        def _all_col(df, values, cols):
+            """True for rows where ALL of `cols` contain one of `values`."""
             mask = pd.Series(True, index=df.index)
-            for col in MATCH_COLS:
+            for col in cols:
                 if col in df.columns:
                     mask &= df[col].isin(values)
             return mask
 
-        # Matched: every match column is "Match" or "MisMatch (Excepted)"
-        df_matched    = df_comparison[_all_col(df_comparison, {"Match", "MisMatch (Excepted)"})].reset_index(drop=True)
-        # MisMatched: any column is "MisMatch" or "MisMatch (Excepted)"
-        df_mismatched = df_comparison[_any_col(df_comparison, {"MisMatch", "MisMatch (Excepted)"})].reset_index(drop=True)
-        # Not Found: any column is "Not Found"
-        df_not_found  = df_comparison[_any_col(df_comparison, {"Not Found"})].reset_index(drop=True)
+        # Matched: every visible result is "Match" or "MisMatch (Excepted)"
+        df_matched    = df_comparison[_all_col(df_comparison, {"Match", "MisMatch (Excepted)"}, RESULT_COLS)].reset_index(drop=True)
+        # MisMatched Data (hidden sheet, unchanged logic): any of the original four columns differs
+        df_mismatched = df_comparison[_any_col(df_comparison, {"MisMatch", "MisMatch (Excepted)"}, ORIG_MATCH_COLS)].reset_index(drop=True)
+        # Still mismatched on the most complete build: input to Grouped Mismatches
+        df_complete_mismatch = df_comparison[_any_col(df_comparison, {"MisMatch", "MisMatch (Excepted)"}, RESULT_COLS)].reset_index(drop=True)
+        # Not Found: any visible result is "Not Found"
+        df_not_found  = df_comparison[_any_col(df_comparison, {"Not Found"}, RESULT_COLS)].reset_index(drop=True)
 
         # FIP parsed results as a DataFrame
         df_fip = pd.DataFrame(fip_results)
 
         # 6b. Categorise the mismatches (Grouped Mismatches + Mismatch Categories sheets)
-        grouped = build_grouped_mismatches(df_mismatched)
+        grouped = build_grouped_mismatches(df_complete_mismatch)
         if grouped:
             self.log_step(self.log, "Comparison", "Mismatches grouped into categories",
                           len(grouped[CATEGORIES_SHEET]) - 1)
@@ -212,10 +217,7 @@ class XChecks(BaseStrategy):
             return
         ws = workbook["Comparison"]
 
-        COMPARISON_COLS = (
-            "Formula Match", "Formula Match (Excl)",
-            "Variables Match", "Variables Match (Builder)",
-        )
+        COMPARISON_COLS = RESULT_COLS   # the visible, most complete results drive the colouring
 
         header_values = [cell.value for cell in ws[1]]
 
@@ -301,5 +303,13 @@ class XChecks(BaseStrategy):
             fill=PatternFill("solid", fgColor="2167AE"),
             font=Font(bold=True, color="FFFFFF"),
         )
+
+        # Original (plain / Excl / Builder) columns stay for the Known Exception List: hide them.
+        for name in ("Comparison", "Matched Data", "Not Found Data"):
+            if name in workbook.sheetnames:
+                hide_original_columns(workbook[name])
+        # MisMatched Data keeps the original four-column logic but is not shown to the user.
+        if "MisMatched Data" in workbook.sheetnames:
+            workbook["MisMatched Data"].sheet_state = "hidden"
 
         self._apply_tab_colours(workbook)

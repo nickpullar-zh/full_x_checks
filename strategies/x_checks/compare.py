@@ -160,7 +160,32 @@ def _compare_formulas(fip_formula: str, ebx_formula: str) -> tuple[bool, str]:
             new_fip = f'VAL_YTD({ebx_vars[0]})-VAL_YTD({ebx_vars[1]})'
             fip_formula = fip_formula.replace('VAL_YTD(' + str(bracket_vars[0]) + ')', new_fip, 1)
 
+    if fip_formula.lower() != ebx_formula.lower():
+        reordered = _same_terms_other_order(fip_formula, ebx_formula)
+        if reordered:
+            return True, reordered
+
     return fip_formula.lower() == ebx_formula.lower(), fip_formula
+
+
+_TERM_RE = re.compile(r"([+-]?)((?:VAL_YTD|QU_YTD|LC_YTD)\([^)]*\)|P_VAL_PER\([^)]*\))")
+
+
+def _same_terms_other_order(fip_formula: str, ebx_formula: str) -> str:
+    """
+    Returns the EBX formula when both formulas have the same signed terms and the same
+    surrounding text (ABS, comparator, limit) and differ only in the order of the terms.
+    Each term keeps its own sign, so the value is identical. Returns '' otherwise.
+    """
+    def split(f):
+        terms = [(s or '+', v.lower()) for s, v in _TERM_RE.findall(f)]
+        return terms, _TERM_RE.sub('#', f).lower()
+    ft, fs = split(fip_formula)
+    et, es = split(ebx_formula)
+    if len(ft) > 1 and fs.replace('+', '').replace('-', '') == es.replace('+', '').replace('-', '') \
+            and sorted(ft) == sorted(et):
+        return ebx_formula
+    return ''
 
 
 def _compare_variables(fip_vars: str, ebx_vars: str) -> bool:
@@ -168,3 +193,45 @@ def _compare_variables(fip_vars: str, ebx_vars: str) -> bool:
     fip_parts = [v for v in fip_vars.lower().split('|') if v]
     ebx_parts = [v for v in ebx_vars.lower().split('|') if v]
     return sorted(fip_parts) == sorted(ebx_parts)
+
+
+# --- Presentation: one "most complete" set of columns shown to the user -------------------
+# The original columns (plain, (Excl), (Builder)) are kept - hidden in the workbook - because
+# the Known Exception List fingerprints them. These visible columns are copies of the most
+# complete build of each result.
+RESULT_FORMULA = "Result - Formula"
+RESULT_VARIABLES = "Result - Variables"
+RESULT_COLS = (RESULT_FORMULA, RESULT_VARIABLES)
+VISIBLE_COLS = (RESULT_FORMULA, "Formula (EBX)", "Formula (FIP)",
+                RESULT_VARIABLES, "Variables (EBX)", "Variables (FIP)")
+_COMPLETE_SOURCE = {
+    RESULT_FORMULA: "Formula Match (Excl)",
+    "Formula (EBX)": "EBX Formula (Excl)",
+    "Formula (FIP)": "FIP Formula (Excl)",
+    RESULT_VARIABLES: "Variables Match (Builder)",
+    "Variables (EBX)": "EBX Variables",
+    "Variables (FIP)": "FIP Variable (Builder)",
+}
+
+
+def add_complete_columns(df):
+    """
+    Returns df with the six visible 'most complete' columns placed right after 'X-Check No.'
+    (then 'Known Exception' if present), followed by the original columns unchanged.
+    """
+    df = df.copy()
+    for new, src in _COMPLETE_SOURCE.items():
+        df[new] = df[src]
+    front = ["X-Check No."] + list(VISIBLE_COLS)
+    if "Known Exception" in df.columns:
+        front.append("Known Exception")
+    return df[front + [c for c in df.columns if c not in front]]
+
+
+def hide_original_columns(ws):
+    """Hides every column of a sheet that is not one of the visible presentation columns."""
+    from openpyxl.utils import get_column_letter
+    keep = {"X-Check No.", "Known Exception", *VISIBLE_COLS}
+    for cell in ws[1]:
+        if cell.value is not None and cell.value not in keep:
+            ws.column_dimensions[get_column_letter(cell.column)].hidden = True

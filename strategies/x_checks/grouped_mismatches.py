@@ -1,7 +1,7 @@
 """
 Grouped Mismatches
 
-Categorises every row of the X-Checks 'MisMatched Data' sheet by the nature of the
+Categorises every X-Check still mismatched on the most complete build (Excl / Builder results) by the nature of the
 difference between the EBX and FIP formulas, and produces two DataFrames:
 
 - 'Grouped Mismatches'  : one row per mismatched X-Check, ordered by category
@@ -33,13 +33,11 @@ CATEGORY_TEXT = {
         "not just ordering.",
         "Check the sign / operator column of the cross-check publication against the FIP check. Either the "
         "publication sign or the FIP definition is wrong - review at source."),
-    'excl_text': (
-        "Pre-written exclusion text in the FIP variable name (exl./excl. acc.type:N)",
-        "FIP variable names contain typed text such as 'exl.acc.type:2' (including misspellings). The raw "
-        "formula therefore differs from EBX. Once the tool strips that text and rebuilds it from the Account "
-        "Type rows, 'Formula Match (Excl)' is Match.",
-        "No action needed on the comparison - these agree once exclusions are normalised. Optional: clean the "
-        "typed text out of the FIP variable names; the raw 'Formula Match' column will keep showing MisMatch."),
+    'variables': (
+        "Variables differ although the formulas match",
+        "The complete formulas (exclusions, versions, movement text) agree, but the variable definitions "
+        "(FS accounts / movement types) differ between EBX and FIP.",
+        "Check the FS account and movement type lists of the variables in the publication against FIP."),
     'prefix': (
         "GAAP prefix names in FIP (IFRSN / SLST) vs version suffix in EBX",
         "FIP variables use the older prefix naming (e.g. IFRSN..., SLST...) whereas EBX expresses the same "
@@ -117,12 +115,12 @@ CATEGORY_TEXT = {
         "None - equivalent; order differences are not normalised in the raw match."),
 }
 
-_PRIORITY = ['excl_text', 'excl_place', 'excl_list', 'malformed', 'prefix', 'version_both', 'version',
+_PRIORITY = ['variables', 'excl_place', 'excl_list', 'malformed', 'prefix', 'version_both', 'version',
              'lc', 'extra_and', 'var', 'sign', 'py', 'xchar', 'thr', 'movement', 'terms', 'order']
 
 _FLAG_LABELS = {
     'lc': 'LC vs VAL', 'version': 'version suffix', 'version_both': 'version', 'order': 'operand order',
-    'thr': 'tolerance', 'terms': 'terms', 'var': 'movement text', 'excl_text': 'typed excl text',
+    'thr': 'tolerance', 'terms': 'terms', 'var': 'movement text',
     'prefix': 'GAAP prefix', 'extra_and': 'extra AND',
 }
 
@@ -196,8 +194,8 @@ def _flags(r: dict) -> list:
            and sorted(v for _, v in te) != sorted(v for _, v in tf))
     thr = ("CONST(0,5" in fe) and ("CONST(0,5" not in ee)
 
-    if fm == 'MisMatch' and xm == 'Match':
-        flags.append('excl_text')
+    if xm == 'Match':
+        flags.append('variables')   # complete formula matches, so the difference is in the variables
     other_struct = lc or ve != vf or thr or prefix
     excl_diff = ((se == sf or (sorted(te) == sorted(tf) and not other_struct))
                  and ee != fe and xm == 'MisMatch' and bool(le or lf))
@@ -263,15 +261,15 @@ def _classify(row: dict) -> tuple:
               if f not in (prim, 'lc+version', 'excl_place')
               and not (prim == 'lc+version' and f in ('lc', 'version'))
               and not (prim == 'ver_diff' and f in ('version', 'version_both'))]
-    return prim, _diff_text(row['EBX Formula'], row['FIP Formula']), ', '.join(dict.fromkeys(others))
+    return prim, _diff_text(row['EBX Formula (Excl)'], row['FIP Formula (Excl)']), ', '.join(dict.fromkeys(others))
 
 
-_REQUIRED = ['X-Check No.', 'Formula Match', 'Formula Match (Excl)', 'Variables Match',
+_REQUIRED = ['X-Check No.', 'Formula Match', 'Formula Match (Excl)', 'Variables Match', 'Variables Match (Builder)',
              'EBX Formula', 'FIP Formula', 'EBX Formula (Excl)', 'FIP Formula (Excl)',
              'EBX Variables', 'FIP Variable (Builder)']
 
-_DETAIL_COLS = ['#', 'Category', 'Rows in Category', 'X-Check No.', 'Formula Match', 'Formula Match (Excl)',
-                'Variables Match', 'Specific Difference (EBX -> FIP)', 'Other Differences Present',
+_DETAIL_COLS = ['#', 'Category', 'Rows in Category', 'X-Check No.', 'Formula Match', 'Variables Match',
+                'Specific Difference (EBX -> FIP)', 'Other Differences Present', 'Difference Explanation',
                 'EBX Formula', 'FIP Formula']
 _SUMMARY_COLS = ['#', 'Category', 'Rows', 'Why It Happens', 'Suggested Action', 'X-Checks']
 
@@ -286,7 +284,9 @@ def build_grouped_mismatches(df_mismatched: pd.DataFrame) -> dict:
     if any(c not in df_mismatched.columns for c in _REQUIRED):
         return {}
 
-    rows = [{c: _s(r[c]) for c in _REQUIRED} for _, r in df_mismatched.iterrows()]
+    # 'Known Exception' (the KEL reason) is optional; it feeds 'Difference Explanation'.
+    cols = _REQUIRED + (['Known Exception'] if 'Known Exception' in df_mismatched.columns else [])
+    rows = [{c: _s(r[c]) for c in cols} for _, r in df_mismatched.iterrows()]
     groups = defaultdict(list)
     for r in rows:
         key, diff, other = _classify(r)
@@ -300,8 +300,9 @@ def build_grouped_mismatches(df_mismatched: pd.DataFrame) -> dict:
     for k in order:
         for r, diff, other in sorted(groups[k], key=lambda x: x[0]['X-Check No.']):
             detail.append([catno[k], CATEGORY_TEXT[k][0], len(groups[k]), r['X-Check No.'],
-                           r['Formula Match'], r['Formula Match (Excl)'], r['Variables Match'],
-                           diff, other, r['EBX Formula'], r['FIP Formula']])
+                           r['Formula Match (Excl)'], r['Variables Match (Builder)'],
+                           diff, other, r.get('Known Exception', ''),
+                           r['EBX Formula (Excl)'], r['FIP Formula (Excl)']])
 
     summary = []
     for k in order:
@@ -322,11 +323,11 @@ def format_grouped_sheets(workbook, fill, font, tab_colour=None):
     from openpyxl.utils import get_column_letter
 
     widths = {
-        GROUPED_SHEET: [5, 44, 9, 12, 14, 14, 14, 55, 28, 70, 70],
+        GROUPED_SHEET: [5, 44, 9, 12, 14, 14, 55, 28, 40, 70, 70],
         CATEGORIES_SHEET: [5, 44, 7, 70, 60, 60],
     }
     wrap_cols = {
-        GROUPED_SHEET: {2, 8, 9, 10, 11},
+        GROUPED_SHEET: {2, 7, 8, 9, 10, 11},
         CATEGORIES_SHEET: {2, 4, 5, 6},
     }
     for name in (CATEGORIES_SHEET, GROUPED_SHEET):

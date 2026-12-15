@@ -33,6 +33,9 @@ STRATEGY_DEFINITIONS = {
         "comparison_sheets": ["Comparison", "XC — Comparison"],
         "mismatch_col":      "Formula Match",
         "mismatch_val":      "Match",
+        # v1.2.14+ outputs show these two columns (original ones are hidden);
+        # a row is a mismatch if either differs. Older outputs fall back to mismatch_col.
+        "mismatch_cols":     ["Result - Formula", "Result - Variables"],
     },
     "Grouping By": {
         "kel_sheet":         "Grouping By",
@@ -395,7 +398,12 @@ def _extract_mismatch_rows(import_wb: openpyxl.Workbook, sheet_name: str,
     fingerprint_cols = defn["fingerprint_cols"]
 
     # Filter to mismatches only
-    mismatches = [r for r in rows if str(r.get(mismatch_col, "")).strip() != mismatch_val]
+    multi = [c for c in defn.get("mismatch_cols", []) if c in headers]
+    if multi:
+        mismatches = [r for r in rows
+                      if any(str(r.get(c, "")).strip() != mismatch_val for c in multi)]
+    else:
+        mismatches = [r for r in rows if str(r.get(mismatch_col, "")).strip() != mismatch_val]
 
     # Deduplicate by fingerprint key
     seen = set()

@@ -70,6 +70,24 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.15 — EBX formula terms follow the Excel order; each operator stays with its own variable (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/ebx_extraction.py`: variables were ordered blank-SubA `+`, then blank-SubA `-`, then variables with a SubA (the old "number order" rule), so LE140_17 (20601 SubA 78A `+`, 42731 `-`) gave `42731+20601ToM78A`. New `_variable_order`: variables follow the first Excel row of their (account, SubA, operator); the operator belongs to the variable's own row. If the first term would be `-` and a non-`-` variable exists, the first such variable moves to the front (addition is commutative, each sign stays with its term, so the value is unchanged). `EBX Variables` and the formula use the same order. | DONE | A lone negative first term keeps no leading sign, as FIP types it. |
+| 2 | `strategies/x_checks/compare.py`: new `_same_terms_other_order` - formulas with the same signed terms in a different order are a Match (EBX now follows the Excel, FIP may list terms differently, e.g. LS169_00). | DONE | Scope addition, avoids a false MisMatch. |
+| 3 | `tests/test_term_order.py` (5 tests). `version.py`: bump to `1.2.15`. | DONE | Unit tests and logic suites 79/23/27/27 pass, 0 fail. Real Q4 vs v1.2.14: 1447 EBX texts change; 37 MisMatch -> Match, 0 Match -> MisMatch, 4 stay MisMatch on Formula (Excl). LE140_17 and AS130_00 now Match. EXE not rebuilt. |
+
+### v1.2.14 — One "most complete" result shown to the user; original columns hidden (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/compare.py`: new `add_complete_columns` / `hide_original_columns`. Comparison gets six visible columns after `X-Check No.` (`Result - Formula`, `Formula (EBX)`, `Formula (FIP)`, `Result - Variables`, `Variables (EBX)`, `Variables (FIP)`) copied from the Excl / Builder forms. The original columns are kept unchanged but hidden, so the Known Exception List fingerprint is unchanged and existing lists keep working. | DONE | Fixes AS642_00-style rows (typed `exl. acc. type`) being reported as MisMatch. |
+| 2 | `x_checks.py`: colouring, `MisMatch (Excepted)`, Matched Data and Not Found Data use the two visible results. `MisMatched Data` keeps the original 4-column logic and is now a hidden sheet. `summary_sheet.py` counts the visible results. | DONE | |
+| 3 | `grouped_mismatches.py`: only rows that still mismatch on the complete build; new `Difference Explanation` column filled from the Known Exception reason only; typed-excl-text category replaced by "Variables differ although the formulas match". | DONE | |
+| 4 | `known_exception_builder.py`: X-Checks import now decides mismatches from the visible `Result - Formula` / `Result - Variables` columns (falls back to `Formula Match` for older outputs); fingerprint columns are read by name so hidden columns work. | DONE | Real Q4 output: AS642_00 not pre-filled, AS202_00 is. |
+| 5 | `tests/test_complete_columns.py` (2 tests); `test_summary_sheet.py`, `test_grouped_mismatches.py` updated. `version.py`: bump to `1.2.14`. | DONE | Logic suites 78/22/26/26 pass. Real Q4: AS642_00 now Match and absent from Grouped Mismatches; 37 rows newly Match; 5 rows (AS003_17, AS198_60, AS202_00, LE088_09, LS202_00) move Match -> MisMatch because FIP excludes more account types than EBX (previously hidden by the plain columns). EXE not rebuilt. |
+
 ### v1.2.13 — Summary sheet for Grouping By, Accounting Principles and Conditions (2026-12-14)
 
 | # | Change | Status | Notes |

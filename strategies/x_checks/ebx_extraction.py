@@ -101,6 +101,8 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
     # Using a fine-grained key avoids false positives when the same account appears
     # in both X-flagged rows (no SubA) and non-X rows (with SubA).
     py_subaccount_keys: set = set()
+    # Excel row position of the first line for each (account, subA, operator) of the current X-Check
+    first_seen: dict = {}
     # Tracks the Exclude Account Type suffix per Account No. for the current X-Check.
     # Each row may set it for one account; only variables whose accounts have a
     # non-empty entry here should receive the excl suffix.
@@ -123,6 +125,7 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
             dict_account = {}
             dict_sub_accounts = {'SubAccounts': [], 'Operators': []}
             py_subaccount_keys = set()
+            first_seen = {}
             excl_by_account = {}
             str_name = row['X-Check No.']
             dict_sub_accounts['SubAccounts'] = [[row['SubA No.'], row['Operator (X-Check Term)']]]
@@ -136,6 +139,9 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
             if row['Operator (X-Check Term)'] not in dict_sub_accounts['Operators']:
                 dict_sub_accounts['Operators'].append(row['Operator (X-Check Term)'])
             dict_account[acct_no] = dict_sub_accounts
+
+        first_seen.setdefault(
+            (acct_no, str(row['SubA No.']).strip(), str(row['Operator (X-Check Term)']).strip()), index)
 
         # Track Exclude Account Type per account (a single row defines it for one account)
         row_excl = _get_excl_acc_type_suffix(row)
@@ -156,6 +162,11 @@ def extract_ebx(df: pd.DataFrame, qu_accounts: set | None = None,
             dict_variables = _group_accounts(dict_account)
             # Create variable definitions from groups
             dict_variables_output = _create_variable(dict_variables, subtypes)
+            # Terms follow the Excel order; each operator stays with its own variable
+            _order = _variable_order(dict_variables_output, first_seen)
+            dict_variables_output = {i: dict_variables_output[k] for i, k in enumerate(_order)}
+            _groups = list(dict_variables.values())
+            dict_variables = {i: _groups[k] for i, k in enumerate(_order)}
 
             dict_formula_variables = []
 
@@ -293,6 +304,32 @@ def _insert_excl_suffix(var_name: str, suffix: str, move_pos: int | None = None)
     return var_name + suffix
 
 
+def _variable_order(variables: dict, first_seen: dict) -> list:
+    """
+    Keys of `variables` in the order their lines first appear in the Excel (each variable's
+    operator belongs to that variable). If the first term would be '-' and a '+' variable
+    exists, the first '+' variable is moved to the front so the formula does not start with a
+    minus. Addition is commutative, so this never changes the value.
+    """
+    def position(v):
+        op = str(v.get('Operator', '')).strip()
+        subs = v.get('SubAccounts') or ['']
+        hits = [first_seen[(a, s, op)] for a in v.get('Accounts', []) for s in subs
+                if (a, s, op) in first_seen]
+        if not hits:   # operator mismatch inside a group: fall back to any operator
+            hits = [i for (a, s, _o), i in first_seen.items()
+                    if a in v.get('Accounts', []) and s in subs]
+        return min(hits) if hits else float('inf')
+
+    keys = sorted(variables, key=lambda k: (position(variables[k]), k))
+    if keys and str(variables[keys[0]].get('Operator', '')).strip() == '-':
+        for k in keys:
+            if str(variables[k].get('Operator', '')).strip() != '-':
+                keys.remove(k); keys.insert(0, k)
+                break
+    return keys
+
+
 def _create_formula(dict_formula_variables: list, bool_absolute_x: bool, row,
                     use_lc: bool = False, use_qu: bool = False, use_pct: bool = False) -> str:
     """
@@ -325,6 +362,8 @@ def _create_formula(dict_formula_variables: list, bool_absolute_x: bool, row,
         else:
             term = val_fn + '(' + variable_name + ')'
         if str_left_side == '':
+            # No sign on the first term: FIP types it the same way (an all-'-' formula, e.g. a
+            # single term, has no leading sign; a '+' term is moved to the front by _variable_order)
             str_left_side = term
         else:
             str_left_side += operator + term

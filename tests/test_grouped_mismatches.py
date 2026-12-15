@@ -8,8 +8,8 @@ from strategies.x_checks.grouped_mismatches import (
 )
 
 
-def _row(xc, ebx, fip, ebx_x=None, fip_x=None, fm='MisMatch', xm='MisMatch', ebx_v='', fip_b=''):
-    return {'X-Check No.': xc, 'Formula Match': fm, 'Formula Match (Excl)': xm, 'Variables Match': 'Match',
+def _row(xc, ebx, fip, ebx_x=None, fip_x=None, fm='MisMatch', xm='MisMatch', ebx_v='', fip_b='', vb='Match'):
+    return {'X-Check No.': xc, 'Formula Match': fm, 'Formula Match (Excl)': xm, 'Variables Match': 'Match', 'Variables Match (Builder)': vb,
             'EBX Formula': ebx, 'FIP Formula': fip, 'EBX Formula (Excl)': ebx_x or ebx,
             'FIP Formula (Excl)': fip_x or fip, 'EBX Variables': ebx_v, 'FIP Variable (Builder)': fip_b}
 
@@ -35,9 +35,19 @@ def test_version_differs():
     assert c['A3'].startswith('Version differs')
 
 
-def test_excl_text_only():
-    c, _ = _cats([_row('A4', 'VAL_YTD(1)=0', 'VAL_YTD(1exl.acc.type:2)=0', fm='MisMatch', xm='Match')])
-    assert c['A4'].startswith('Pre-written exclusion')
+def test_variables_only():
+    c, _ = _cats([_row('A4', 'VAL_YTD(1)=0', 'VAL_YTD(1exl.acc.type:2)=0', xm='Match', vb='MisMatch')])
+    assert c['A4'].startswith('Variables differ')
+
+
+def test_difference_explanation_from_kel_only():
+    r1 = _row('K1', 'ABS(VAL_YTD(1)+VAL_YTD(2))<=0', 'ABS(VAL_YTD(2)-VAL_YTD(1))<=0')
+    r1['Known Exception'] = 'Agreed with FIP team'
+    r2 = _row('K2', 'ABS(VAL_YTD(1)+VAL_YTD(2))<=0', 'ABS(VAL_YTD(2)-VAL_YTD(1))<=0')
+    r2['Known Exception'] = ''
+    d = build_grouped_mismatches(pd.DataFrame([r1, r2]))[GROUPED_SHEET].set_index('X-Check No.')
+    assert d.loc['K1', 'Difference Explanation'] == 'Agreed with FIP team'
+    assert d.loc['K2', 'Difference Explanation'] == ''
 
 
 def test_summary_totals_and_order():

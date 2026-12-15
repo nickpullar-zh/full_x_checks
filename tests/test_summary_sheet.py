@@ -4,12 +4,12 @@ from strategies.x_checks.summary_sheet import build_summary
 
 
 def _df():
-    c = ["Formula Match", "Formula Match (Excl)", "Variables Match", "Variables Match (Builder)"]
+    c = ["Result - Formula", "Result - Variables"]
     rows = [
-        ["Match"] * 4,
-        ["Match", "MisMatch", "Match", "Match"],
-        ["Match", "MisMatch (Excepted)", "Match", "Match"],
-        ["Not Found", "MisMatch", "Not Found", "Not Found"],
+        ["Match"] * 2,
+        ["MisMatch", "Match"],
+        ["MisMatch (Excepted)", "Match"],
+        ["Not Found", "Not Found"],
     ]
     return pd.DataFrame(rows, columns=c)
 
@@ -32,9 +32,9 @@ def test_overall_counts_add_up():
 
 def test_per_column_counts():
     s = build_summary(4, 4, 4, _df())
-    r = s[(s.Section == "By comparison: Formula Match (Excl)") & (s.Measure == "MisMatch")]
-    assert int(r.Count.iloc[0]) == 2
-    r = s[(s.Section == "By comparison: Formula Match") & (s.Measure == "Not Found")]
+    r = s[(s.Section == "By comparison: Result - Formula") & (s.Measure == "MisMatch")]
+    assert int(r.Count.iloc[0]) == 1
+    r = s[(s.Section == "By comparison: Result - Formula") & (s.Measure == "Not Found")]
     assert int(r.Count.iloc[0]) == 1
 
 
