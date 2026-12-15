@@ -202,7 +202,7 @@ fip_proc = process_fip(fip_cond)
 working_full, _ = extract_conditions(str(F / 'xc_pub.xlsx'), 'cross checks all',
                                      process_only_differences=False)
 cond_full, _ = cond_compare(working_full, fip_proc)
-chk('FX-20a', 'Conditions full row count = 18', len(cond_full) == 18, f'got {len(cond_full)}')
+chk('FX-20a', 'Conditions full row count = 24', len(cond_full) == 24, f'got {len(cond_full)}')
 for ebx_key, exp in [
     ('COND_APPL_QTRS|Q1',        'Matched'),
     ('COND_NOT_MATCHED|Q2',      'Not Matched'),
@@ -272,8 +272,8 @@ chk('FX-09e', 'KEL: XC_KEL_NO_MATCH Known Exception is blank (fingerprint mismat
     no_match_kel in ('', 'nan'), repr(no_match_kel))
 
 # ── FX-25: Full Run row counts ────────────────────────────────────────────────
-chk('FX-25', f'Full Run row counts: XC={expected_row_count} GB=14 AP=11 Cond=18',
-    len(xc_df) == expected_row_count and len(df_gb) == 14 and len(ap_df) == 11 and len(cond_full) == 18,
+chk('FX-25', f'Full Run row counts: XC={expected_row_count} GB=14 AP=11 Cond=24',
+    len(xc_df) == expected_row_count and len(df_gb) == 14 and len(ap_df) == 11 and len(cond_full) == 24,
     f'XC={len(xc_df)} GB={len(df_gb)} AP={len(ap_df)} Cond={len(cond_full)}')
 
 # ── Summary ───────────────────────────────────────────────────────────────────

@@ -12,7 +12,7 @@ One row per pair (not one row per X-Check).
 
 import pandas as pd
 from strategies.conditions.extract import CONDITION_COLS
-from strategies.conditions.fip import CONCAT_COL
+from strategies.conditions.fip import CONCAT_COL, build_fip_tree, walk, resolve
 
 DESC_COL = "Mechanical Difference Description"
 
@@ -46,16 +46,30 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
                 if cond not in fip_conds[xc]:
                     fip_conds[xc].append(cond)
 
+    tree = build_fip_tree(fip_df) if "MK" in fip_df.columns else {}
+
     def _describe(key: str) -> str:
         xc = key.partition("|")[0]
         if xc not in fip_conds:
             return "X-Check number not in FIP"
-        return "ValidRule not in FIP (FIP has: " + ", ".join(sorted(fip_conds[xc])) + ")"
+        _, tops = walk(tree, xc)
+        txt = "ValidRule not in FIP (FIP has: " + ", ".join(sorted(fip_conds[xc])) + ")"
+        tops = [t for t in tops if t not in fip_conds[xc]]  # deeper nodes only
+        if tops:
+            txt += "; no FIP rows for: " + ", ".join(sorted(tops))
+        return txt
+
+    def _via_parent(key: str) -> str:
+        xc, _, cond = key.partition("|")
+        return "; ".join(
+            f"Matched via parent: {' -> '.join(p)} (MK {mk})"
+            for mk, p in resolve(tree, xc, cond))
 
     result_rows = []
     ebx_keys: set[str] = set()
     matched = 0
     not_matched = 0
+    via_parent = 0
 
     for _, row in working_df.iterrows():
         for cond_col in CONDITION_COLS:
@@ -66,13 +80,17 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
                 continue  # no condition value for this X-Check/column — skip
 
             ebx_keys.add(ebx_val)
-            found = ebx_val in fip_keys
+            direct = ebx_val in fip_keys
+            via = "" if direct else _via_parent(ebx_val)
+            found = direct or bool(via)
+            if via:
+                via_parent += 1
             result_rows.append({
                 "EBX Data":   ebx_val,
                 "FIP Data":   ebx_val if found else "",
                 "Comparison": "Matched" if found else "Not Matched",
                 "Condition Column": cond_col,
-                DESC_COL: "" if found else _describe(ebx_val),
+                DESC_COL: via if found else _describe(ebx_val),
             })
             if found:
                 matched += 1
@@ -89,7 +107,17 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
                 v = str(row.get(cond_col + " (Concat)", "")).strip()
                 if v:
                     ebx_keys.add(v)
-        for key in sorted(fip_keys - ebx_keys):
+        # Expand every FIP root (a name never used as a Condition No) through
+        # the tree, so intermediate nodes are not reported as FIP Only.
+        cond_nos = {c for lst in tree.values() for c in lst}
+        roots = {n for (_, n) in tree} - cond_nos
+        has_rows = {n for (_, n) in tree}
+        expanded = set()
+        for r in roots:
+            for _, p in walk(tree, r)[0]:
+                if p[-1] not in has_rows:  # leaf conditions only, not intermediate nodes
+                    expanded.add(f"{r}|{p[-1]}")
+        for key in sorted((expanded or fip_keys) - ebx_keys):
             result_rows.append({
                 "EBX Data": "", "FIP Data": key,
                 "Comparison": "FIP Only", "Condition Column": "",
@@ -104,6 +132,7 @@ def compare(working_df: pd.DataFrame, fip_df: pd.DataFrame,
         "Total Pairs": matched + not_matched,
         "Matched": matched,
         "Not Matched": not_matched,
+        "Matched via parent": via_parent,
     }
     if include_fip_only:
         summary["FIP Only"] = fip_only

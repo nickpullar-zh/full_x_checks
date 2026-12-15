@@ -70,6 +70,15 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.20 — Conditions: recursive (tree) lookup in FIP (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/conditions/fip.py`: new `build_fip_tree`, `walk`, `resolve`. FIP is a tree: a Condition No can itself be a Normal X-Check No with its own rows. Lookup key is (MK, name); the walk stays within the starting MK, follows every row/MK, guards against cycles, and fails only at top nodes (names with no rows). | DONE | |
+| 2 | `strategies/conditions/compare.py`: a pair is Matched if the direct key exists or the tree reaches the condition. `FIP Data` stays equal to the EBX key (KEL fingerprint unchanged). Description for tree matches: `Matched via parent: A -> B -> C (MK x)`, several paths joined with `; `. Not Matched descriptions add deeper top nodes reached. Summary gets `Matched via parent`. | DONE | |
+| 3 | Same: FIP Only expands each FIP root through the tree and reports unmatched leaf conditions only, so intermediate nodes (e.g. `CON_ZICZR\|CON_Q4`) are no longer FIP Only. | DONE | |
+| 4 | `conditions.py`: log and Summary volume "Matched via parent". Fixtures (6 tree cases), `run_cond_logic_tests.py` (COND-15, 50 assertions), `run_logic_tests.py` counts 18 -> 24, `tests/test_fip_tree.py` (4 tests). `version.py`: bump to `1.2.20`. | DONE | Unit tests 62/0 and logic suites 78/22/26/50 pass. Real Q4 working sheet: Matched 104 -> 132 (28 via parent, AS604_60 and S652_00 included). EXE not rebuilt. |
+
 ### v1.2.19 — Conditions: Mechanical Difference Description column (2026-12-15)
 
 | # | Change | Status | Notes |

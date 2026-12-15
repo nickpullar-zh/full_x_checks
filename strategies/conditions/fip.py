@@ -65,3 +65,63 @@ def process_fip(fip_df: pd.DataFrame) -> pd.DataFrame:
     df = df[df[CONCAT_COL].notna() & (df[CONCAT_COL].astype(str).str.strip() != "")].copy()
 
     return df.reset_index(drop=True)
+
+
+# ---------------------------------------------------------------------------
+# FIP is a tree: a Condition No can itself be a Normal X-Check No with its own
+# rows. Lookup key is (MK, name); the walk stays within the starting MK.
+# ---------------------------------------------------------------------------
+
+def build_fip_tree(fip_df: pd.DataFrame) -> dict:
+    """{(MK, name): [Condition No, ...]} from a processed FIP frame."""
+    tree: dict = {}
+    for mk, xc, cond in zip(fip_df["MK"].astype(str).str.strip(),
+                            fip_df["Normal X-Check No"].astype(str).str.strip(),
+                            fip_df["Condition No"].astype(str).str.strip()):
+        if xc and cond:
+            lst = tree.setdefault((mk, xc), [])
+            if cond not in lst:
+                lst.append(cond)
+    return tree
+
+
+def _mks_for(tree: dict, name: str) -> list:
+    return sorted(mk for (mk, n) in tree if n == name)
+
+
+def walk(tree: dict, name: str, wanted: str | None = None):
+    """
+    Follow `name` down the tree, per MK, with a visited guard against cycles.
+    Returns (paths, tops): paths = [(MK, [name, c1, ..., wanted])] for every
+    route reaching `wanted` (all reachable nodes when wanted is None);
+    tops = names reached that have no rows (the top nodes).
+    """
+    paths: list = []
+    tops: list = []
+    by_name: dict = {}
+    for (mk, n) in tree:
+        by_name.setdefault(n, []).append(mk)
+    for mk in sorted(by_name.get(name, [])):
+        stack = [(name, [name])]
+        seen = {name}
+        while stack:
+            node, path = stack.pop()
+            for cond in tree.get((mk, node), []):
+                p = path + [cond]
+                if wanted is None or cond == wanted:
+                    paths.append((mk, p))
+                    if wanted is not None:
+                        continue
+                if cond in seen:
+                    continue
+                seen.add(cond)
+                if (mk, cond) in tree:
+                    stack.append((cond, p))
+                elif cond not in tops:
+                    tops.append(cond)
+    return paths, tops
+
+
+def resolve(tree: dict, name: str, wanted: str) -> list:
+    """Paths (MK, [name, ..., wanted]) from name to wanted; [] if none."""
+    return walk(tree, name, wanted)[0]

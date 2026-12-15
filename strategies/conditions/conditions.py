@@ -74,7 +74,7 @@ class Conditions(BaseStrategy):
         self.log_step(
             self.log, "Comparison",
             f"Pairs checked: {summary['Total Pairs']}, "
-            f"Matched: {summary['Matched']}, "
+            f"Matched: {summary['Matched']} (via parent in FIP tree: {summary['Matched via parent']}), "
             f"Not matched: {summary['Not Matched']}"
             + (f", FIP only: {summary['FIP Only']}" if include_fip_only else ""),
             summary["Total Pairs"],
@@ -104,7 +104,8 @@ class Conditions(BaseStrategy):
             results_df, "Comparison",
             volumes=[("Working sheet rows", len(working_df)),
                      ("FIP rows (processed)", len(fip_processed)),
-                     ("X-Check|Condition pairs compared", len(results_df))],
+                     ("X-Check|Condition pairs compared", len(results_df)),
+                     ("Matched via parent in FIP tree", summary["Matched via parent"])],
             order=("Matched", "Not Matched", "FIP Only"),
             by="Condition Column",
         )

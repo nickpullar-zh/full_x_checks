@@ -258,6 +258,9 @@ def _make_xc_pub():
     # Same X-Check on two rows with different Applicable Quarters (multi-value)
     ws.append(row("COND_MULTI_VAL",     app_qtrs="Q1"))
     ws.append(row("COND_MULTI_VAL",     app_qtrs="Q2"))
+    for _x in ("COND_TREE2", "COND_TREE3", "COND_TREE_XMK", "COND_TREE_CYC",
+               "COND_TREE_MULTI", "COND_TREE_TOP"):
+        ws.append(row(_x, app_qtrs="Q3"))
 
     ws.append(row("COND_DIFF_YELLOW",   app_qtrs="Q1"))
     pending_fills.append((ws.max_row, 18, yellow_fill))  # Applicable Quarters yellow
@@ -748,6 +751,20 @@ def _make_cond_fip():
             ["1", "MK1", "Test", "COND_MULTI_VAL",      "Text", "X", "Q2",       "Q"],
             # In FIP but not in the publication: reported as "FIP Only" in full mode
             ["1", "MK1", "Test", "COND_FIP_ONLY",       "Text", "X", "Q4",       "Q"],
+            # Tree: name -> condition -> condition ... (MK is part of the lookup key)
+            ["1", "MK1", "Test", "COND_TREE2",          "Text", "X", "COND_TREE2_P", "C"],
+            ["1", "MK1", "Test", "COND_TREE2_P",        "Text", "X", "Q3",       "Q"],
+            ["1", "MK1", "Test", "COND_TREE3",          "Text", "X", "COND_TREE3_A", "C"],
+            ["1", "MK1", "Test", "COND_TREE3_A",        "Text", "X", "COND_TREE3_B", "C"],
+            ["1", "MK1", "Test", "COND_TREE3_B",        "Text", "X", "Q3",       "Q"],
+            ["1", "MK1", "Test", "COND_TREE_XMK",       "Text", "X", "COND_TREE_XMK_P", "C"],
+            ["1", "MK2", "Test", "COND_TREE_XMK_P",     "Text", "X", "Q3",       "Q"],
+            ["1", "MK1", "Test", "COND_TREE_CYC",       "Text", "X", "COND_TREE_CYC_B", "C"],
+            ["1", "MK1", "Test", "COND_TREE_CYC_B",     "Text", "X", "COND_TREE_CYC", "C"],
+            ["1", "MK1", "Test", "COND_TREE_MULTI",     "Text", "X", "COND_TREE_M1", "C"],
+            ["1", "MK1", "Test", "COND_TREE_MULTI",     "Text", "X", "COND_TREE_M2", "C"],
+            ["1", "MK1", "Test", "COND_TREE_M2",        "Text", "X", "Q3",       "Q"],
+            ["1", "MK1", "Test", "COND_TREE_TOP",       "Text", "X", "COND_TREE_TOP_P", "C"],
             # COND_NOT_MATCHED|Q2, COND_MULTI_COL|RU_OUT, COND_KEL_*, COND_DIFF_WHITE absent
         ],
     )
