@@ -70,6 +70,13 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.17 — Grouped Mismatches: Difference Explanation is the last column (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/grouped_mismatches.py`: `Difference Explanation` moved from before `EBX Formula` / `FIP Formula` to the last column of the Grouped Mismatches sheet; column widths and wrap settings adjusted to match. | DONE | |
+| 2 | `version.py`: bump to `1.2.17`. | DONE | Unit tests and logic suites pass (0 fail); real Q4 run shows the new order. EXE not rebuilt. |
+
 ### v1.2.16 — EBX exclusion account types: every type in the cell is used, not just the first (2026-12-15)
 
 | # | Change | Status | Notes |

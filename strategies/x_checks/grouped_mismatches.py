@@ -269,8 +269,8 @@ _REQUIRED = ['X-Check No.', 'Formula Match', 'Formula Match (Excl)', 'Variables 
              'EBX Variables', 'FIP Variable (Builder)']
 
 _DETAIL_COLS = ['#', 'Category', 'Rows in Category', 'X-Check No.', 'Formula Match', 'Variables Match',
-                'Specific Difference (EBX -> FIP)', 'Other Differences Present', 'Difference Explanation',
-                'EBX Formula', 'FIP Formula']
+                'Specific Difference (EBX -> FIP)', 'Other Differences Present',
+                'EBX Formula', 'FIP Formula', 'Difference Explanation']
 _SUMMARY_COLS = ['#', 'Category', 'Rows', 'Why It Happens', 'Suggested Action', 'X-Checks']
 
 
@@ -301,8 +301,9 @@ def build_grouped_mismatches(df_mismatched: pd.DataFrame) -> dict:
         for r, diff, other in sorted(groups[k], key=lambda x: x[0]['X-Check No.']):
             detail.append([catno[k], CATEGORY_TEXT[k][0], len(groups[k]), r['X-Check No.'],
                            r['Formula Match (Excl)'], r['Variables Match (Builder)'],
-                           diff, other, r.get('Known Exception', ''),
-                           r['EBX Formula (Excl)'], r['FIP Formula (Excl)']])
+                           diff, other,
+                           r['EBX Formula (Excl)'], r['FIP Formula (Excl)'],
+                           r.get('Known Exception', '')])
 
     summary = []
     for k in order:
@@ -323,7 +324,7 @@ def format_grouped_sheets(workbook, fill, font, tab_colour=None):
     from openpyxl.utils import get_column_letter
 
     widths = {
-        GROUPED_SHEET: [5, 44, 9, 12, 14, 14, 55, 28, 40, 70, 70],
+        GROUPED_SHEET: [5, 44, 9, 12, 14, 14, 55, 28, 70, 70, 40],
         CATEGORIES_SHEET: [5, 44, 7, 70, 60, 60],
     }
     wrap_cols = {
