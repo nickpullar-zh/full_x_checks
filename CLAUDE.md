@@ -70,6 +70,13 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.19 — Conditions: Mechanical Difference Description column (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/conditions/compare.py`: new `Mechanical Difference Description` column on the Comparison sheet, after `Condition Column` (KEL fingerprint unchanged). Not Matched rows say `X-Check number not in FIP` when FIP has no row for the X-Check, otherwise `ValidRule not in FIP (FIP has: <conditions>)`. FIP Only rows say `Key in FIP but not in the publication`. Matched rows are blank. | DONE | Mirrors the manual triage of the Q4 Not Matched rows. |
+| 2 | `test_data/run_cond_logic_tests.py` (COND-14a-e, 41 assertions); `version.py`: bump to `1.2.19`. | DONE | Unit tests and logic suites 78/22/26/41 pass, 0 fail. Real Q4 differences mode: all 59 Not Matched described (33 ValidRule not in FIP, 26 X-Check number not in FIP). EXE not rebuilt. |
+
 ### v1.2.18 — Conditions: FIP Only check, Condition Column, multiple values kept (2026-12-15)
 
 | # | Change | Status | Notes |

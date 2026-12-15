@@ -85,6 +85,20 @@ chk('COND-13c', 'FIP Only: summary count = 1, Total Pairs unchanged',
     sum_fo.get('FIP Only') == 1 and sum_fo['Total Pairs'] == 18, str(sum_fo))
 chk('COND-13d', 'FIP Only: publication rows unchanged', len(df_fo) == 19, f'got {len(df_fo)}')
 
+# ── COND-14: Mechanical Difference Description ───────────────────────────
+def desc(k):
+    r = df[df['EBX Data'] == k]
+    return r.iloc[0]['Mechanical Difference Description'] if len(r) else 'MISSING'
+chk('COND-14a', 'Description blank when Matched', desc('COND_APPL_QTRS|Q1') == '', repr(desc('COND_APPL_QTRS|Q1')))
+chk('COND-14b', 'Condition not in FIP: ValidRule not in FIP, lists FIP conditions',
+    desc('COND_NOT_MATCHED|Q2').startswith('ValidRule not in FIP') or desc('COND_NOT_MATCHED|Q2') == 'X-Check number not in FIP',
+    desc('COND_NOT_MATCHED|Q2'))
+chk('COND-14c', 'X-Check in FIP, condition missing: names the FIP conditions',
+    desc('COND_MULTI_COL|RU_OUT') == 'ValidRule not in FIP (FIP has: Q1, RU_IN)', desc('COND_MULTI_COL|RU_OUT'))
+chk('COND-14d', 'X-Check absent from FIP: X-Check number not in FIP',
+    desc('COND_NOT_MATCHED|Q2') == 'X-Check number not in FIP', desc('COND_NOT_MATCHED|Q2'))
+chk('COND-14e', 'FIP Only row described', fo.iloc[0]['Mechanical Difference Description'] == 'Key in FIP but not in the publication', '')
+
 # ── COND-06: Differences mode — yellow cell ───────────────────────────────
 working_diff, _ = extract_conditions(str(F / 'xc_pub.xlsx'), 'cross checks all',
                                       process_only_differences=True)
