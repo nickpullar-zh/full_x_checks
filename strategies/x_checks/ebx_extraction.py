@@ -555,6 +555,10 @@ def _create_variable(dict_groups: dict, subtypes=None) -> dict:
             if len(item['SubAccounts']) > 1:
                 str_variable_name = str_variable_name + 'ff'
 
+        # With no movement segment the exclusion text still goes before the version
+        if move_pos is None:
+            move_pos = len(str_variable_name)
+
         # Version (column M) goes at the very end of the variable name
         version = _first_version(item['Accounts'])
         if version:

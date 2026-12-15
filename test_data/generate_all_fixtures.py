@@ -293,12 +293,12 @@ def _fip_block_single(xc_id, formula, var_name, fs_accounts,
                       movement_types=None, excl_types=None):
     if movement_types is None: movement_types = []
     if excl_types     is None: excl_types     = []
-    fs_lines   = "".join(f"| 1 | 2 | 3 | FS Account | {a} |\n" for a in fs_accounts)
-    excl_lines = "".join(f"| 0 | 1 | @2A@ | Account | Type | {t} |\n" for t in excl_types)
+    fs_lines   = "".join(f"|-FS Account @20@ {a} desc |\n" for a in fs_accounts)
+    excl_lines = "".join(f"|-FS Account @2A@ Account Type {t} desc |\n" for t in excl_types)
     if movement_types:
         mt_lines = f"| |- Movement Type @20@ {movement_types[0]} desc |\n"
         for mt in movement_types[1:]:
-            mt_lines += f"| 1 | 2 | 3 | @20@ | {mt} | desc |\n"
+            mt_lines += f"|-Movement Type @20@ {mt} desc |\n"
     else:
         mt_lines = ""
     return (
@@ -311,7 +311,7 @@ def _fip_block_single(xc_id, formula, var_name, fs_accounts,
 
 
 def _fip_block_two_vars(xc_id, formula, var1_name, var1_fs, var1_mt, var2_name, var2_fs, var2_mt):
-    def fs(a): return "".join(f"| 1 | 2 | 3 | FS Account | {x} |\n" for x in a)
+    def fs(a): return "".join(f"|-FS Account @20@ {x} desc |\n" for x in a)
     def mt(m): return f"| |- Movement Type @20@ {m} desc |\n"
     return (
         f"{xc_id} {xc_id} {xc_id} test description\n"
@@ -323,7 +323,7 @@ def _fip_block_two_vars(xc_id, formula, var1_name, var1_fs, var1_mt, var2_name, 
 
 
 def _fip_block_two_vars_no_mt(xc_id, formula, var1_name, var1_fs, var2_name, var2_fs):
-    def fs(a): return "".join(f"| 1 | 2 | 3 | FS Account | {x} |\n" for x in a)
+    def fs(a): return "".join(f"|-FS Account @20@ {x} desc |\n" for x in a)
     return (
         f"{xc_id} {xc_id} {xc_id} test description\n"
         f"{_FORMULA_HDR}\n{formula}\n{_BLOCK_END}\n{_VAR_HDR}\n"
@@ -335,7 +335,7 @@ def _fip_block_two_vars_no_mt(xc_id, formula, var1_name, var1_fs, var2_name, var
 
 def _fip_block_two_vars_version(xc_id, formula, var1_name, var1_fs, var1_ver, var2_name, var2_fs, var2_ver):
     """Two variables, each with a 'Version' characteristic line (as in the real FIP download)."""
-    def fs(a): return "".join(f"| 1 | 2 | 3 | FS Account | {x} |\n" for x in a)
+    def fs(a): return "".join(f"|-FS Account @20@ {x} desc |\n" for x in a)
     def ver(v): return f"|-Version @20@ {v} Upload |\n"
     return (
         f"{xc_id} {xc_id} {xc_id} test description\n"

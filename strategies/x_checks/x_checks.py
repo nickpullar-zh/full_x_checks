@@ -71,6 +71,16 @@ class XChecks(BaseStrategy):
         self.log_step(self.log, "FIP", "X-Checks extracted", len(fip_results))
         self.log_step(self.log, "FIP", "Variable names rebuilt from FIP fields (differ from typed text name)",
                       fip_stats.get("names_rebuilt", 0))
+        if fip_stats.get("unknown_lines"):
+            self.log_step(self.log, "FIP",
+                          "FIP characteristic lines NOT recognised (ignored): "
+                          + "; ".join(fip_stats["unknown_examples"][:5]),
+                          fip_stats["unknown_lines"])
+        if fip_stats.get("sanity_unverified"):
+            self.log_step(self.log, "FIP",
+                          "FIP accounts/movements could NOT be confirmed in the Formula String (report only, values unchanged): "
+                          + "; ".join(fip_stats["sanity_unverified_examples"][:5]),
+                          fip_stats["sanity_unverified"])
 
         # Every movement type must resolve to a SubA Type in the GCoA; any that do not are
         # named in the log and fall back to 'ToM' (so this is never a silent substitution).

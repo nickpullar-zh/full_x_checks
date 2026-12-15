@@ -5,7 +5,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -17,7 +17,7 @@ VAL_YTD(ACC999)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC999
 |
-| 1 | 2 | 3 | FS Account | ACC999 |
+|-FS Account @20@ ACC999 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -29,7 +29,7 @@ VAL_YTD(ACC001)>=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -41,7 +41,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC_WRONG
 |
-| 1 | 2 | 3 | FS Account | ACC_WRONG |
+|-FS Account @20@ ACC_WRONG desc |
 -|
 |-Segment @28@ * |
 -|
@@ -53,7 +53,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -65,7 +65,7 @@ VAL_YTD(ACC001TOMAA)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001TOMAA
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 | |- Movement Type @20@ AA desc |
 -|
 |-Segment @28@ * |
@@ -78,7 +78,7 @@ VAL_YTD(ACC001REXCC)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001REXCC
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 | |- Movement Type @20@ CC desc |
 -|
 |-Segment @28@ * |
@@ -91,7 +91,7 @@ VAL_YTD(ACC001)<=CONST(1.000,'USD','E')
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -103,12 +103,12 @@ VAL_YTD(B_ACCToMBB)+VAL_YTD(A_ACCToMAA)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 A_ACCToMAA
 |
-| 1 | 2 | 3 | FS Account | A_ACC |
+|-FS Account @20@ A_ACC desc |
 | |- Movement Type @20@ AA desc |
 |
 B_ACCToMBB
 |
-| 1 | 2 | 3 | FS Account | B_ACC |
+|-FS Account @20@ B_ACC desc |
 | |- Movement Type @20@ BB desc |
 -|
 |-Segment @28@ * |
@@ -121,7 +121,7 @@ ABS(VAL_YTD(ACC001))<=CONST(5,'USD','E')
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -133,7 +133,7 @@ LC_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -145,7 +145,7 @@ LC_YTD(ACC001)<=CONST_LC(100,'USD','E')
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -157,7 +157,7 @@ VAL_YTD(ACC001)<'1,500000%'
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -169,8 +169,8 @@ VAL_YTD(ACC001ff)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001ff
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
-| 1 | 2 | 3 | FS Account | ACC002 |
+|-FS Account @20@ ACC001 desc |
+|-FS Account @20@ ACC002 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -182,11 +182,11 @@ VAL_YTD(ACC_POS)-VAL_YTD(ACC_NEG)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC_POS
 |
-| 1 | 2 | 3 | FS Account | ACC_POS |
+|-FS Account @20@ ACC_POS desc |
 |
 ACC_NEG
 |
-| 1 | 2 | 3 | FS Account | ACC_NEG |
+|-FS Account @20@ ACC_NEG desc |
 -|
 |-Segment @28@ * |
 -|
@@ -198,7 +198,7 @@ VAL_YTD(ACC001)<=CONST(100,'USD','E')
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -210,7 +210,7 @@ VAL_YTD(ACC001)>=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -222,8 +222,8 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
-| 0 | 1 | @2A@ | Account | Type | 2 |
+|-FS Account @20@ ACC001 desc |
+|-FS Account @2A@ Account Type 2 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -235,7 +235,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -247,7 +247,7 @@ VAL_YTD(ACC_QU)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC_QU
 |
-| 1 | 2 | 3 | FS Account | ACC_QU |
+|-FS Account @20@ ACC_QU desc |
 -|
 |-Segment @28@ * |
 -|
@@ -259,12 +259,12 @@ VAL_YTD(ACC_VERv100)-VAL_YTD(ACC_VERv800)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC_VERv100
 |
-| 1 | 2 | 3 | FS Account | ACC_VER |
+|-FS Account @20@ ACC_VER desc |
 |-Version @20@ 100 Upload |
 |
 ACC_VERv800
 |
-| 1 | 2 | 3 | FS Account | ACC_VER |
+|-FS Account @20@ ACC_VER desc |
 |-Version @20@ 800 Upload |
 -|
 |-Segment @28@ * |
@@ -277,7 +277,7 @@ VAL_YTD(ACC999)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC999
 |
-| 1 | 2 | 3 | FS Account | ACC999 |
+|-FS Account @20@ ACC999 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -289,7 +289,7 @@ VAL_YTD(ACC888)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC888
 |
-| 1 | 2 | 3 | FS Account | ACC888 |
+|-FS Account @20@ ACC888 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -301,7 +301,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -313,7 +313,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|
@@ -325,7 +325,7 @@ VAL_YTD(ACC001)<=0
 |-Characteristic Sel Opt Attributes Node Characteristic From To |
 ACC001
 |
-| 1 | 2 | 3 | FS Account | ACC001 |
+|-FS Account @20@ ACC001 desc |
 -|
 |-Segment @28@ * |
 -|

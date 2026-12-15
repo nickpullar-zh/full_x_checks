@@ -70,6 +70,52 @@ Strategy branches must NEVER depend on code from another strategy branch. The in
 | 5 | `docs/generate_full_app_uat.py`: add Test Type column (Logic / Whole App) with light-blue row colouring for Logic rows, matching the fixture plan. Assign Logic to appropriate cases. Remove FA-25 ("abort on strategy failure via wrong sheet name") — impossible to test since sheet names are combobox-only. | DONE | Docs-only — no version bump. |
 | 6 | Both generators: add `_next_suffix()` — scans docs/ for existing files with the current version, picks the next letter suffix (_a, _b, ..., _z, _aa, _ab, ...). Suffix resets to _a when the version number changes. Prevents overwriting previous test plan iterations. | DONE | Docs-only — no version bump. |
 
+### v1.2.27 — FIP sanity check is report-only (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: `_verify_against_formula` no longer replaces FS Accounts or appends movement types. It only reports (`unverified`), naming a candidate found in the variable's own lines where there is one. The `relooked` kind is removed. | DONE | The auto-repair had never run on real data, once "repaired" an account to `SLST`, and could silently overwrite a correct FS Account. Detection costs nothing; silent repair was the risk. Supersedes the repair behaviour of v1.2.26. |
+| 2 | `strategies/x_checks/x_checks.py`: single log line "FIP accounts/movements could NOT be confirmed in the Formula String (report only, values unchanged)" with count and examples. | DONE | |
+| 3 | `tests/test_fip_sanity.py` rewritten for report-only (wrong account stays, candidate named; missing typed movement not added). `version.py`: bump to `1.2.27`. | DONE | Unit tests 74/0, logic suites 78/22/26/50 pass. Real Q4: results unchanged, 1 unverified (LA002_09 `12211ff`, a FIP data oddity). EXE not rebuilt. |
+
+### v1.2.26 — FIP parser: accounts and movement types are checked against the Formula String (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: new `_verify_against_formula`, run for every variable once the Formula String is known. At least one selected FS Account must appear in the formula (an `ff` group only names its first account). If none does, the variable's own characteristic lines are searched again for tokens that do appear in the formula (digit-bearing tokens only) and replace the selection. A movement code typed in the name (`ToM014`, `MAT705`) must be among the selected movement types; if not, it is looked for again in the variable's lines. Repairs are counted as `relooked`; anything that cannot be repaired is counted as `unverified`, never hidden. | DONE | The safety net behind the name-based classifier of v1.2.25. |
+| 2 | `strategies/x_checks/x_checks.py`: logs "FIP accounts/movements not found in the Formula String - re-read ..." and "... NOT found ... (could not be repaired)" with counts and examples. | DONE | |
+| 3 | `tests/test_fip_sanity.py` (5 tests). `version.py`: bump to `1.2.26`. | DONE | Real Q4 file: no repairs needed; 1 unverified (LA002_09 lists a variable `12211ff` that its formula does not use - a FIP data oddity). Typed movement codes all agree with the parsed movement types. Unit tests 74/0, logic suites 78/22/26/50 pass. EXE not rebuilt. |
+
+### v1.2.25 — FIP parser: characteristic lines classified by name, never by position (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: audit of the real Q4 FIP file (773 blocks, 24 characteristic line types). The old parser read ANY unrecognised line as an FS Account (4th word), which produced three live bugs: `Posting period @26@ 0 15` (account `0`, L019_00), `Group Currency` (v1.2.23) and `Various` (v1.2.24). New `_classify_line` decides by characteristic NAME: FS Account (`@20@`, `@6Z@ FS Account`, `@2A@ Account Type`), Movement Type / Maturity / Ass. liab.category / Various, a list of known ignorable characteristics, otherwise `unknown`. Unknown lines are ignored, counted and logged, never used as an account. FS_ACCOUNT and MOV_GENERAL states share one code path. | DONE | Reporting Unit lines (CON_ condition blocks) were also being read as accounts. |
+| 2 | `strategies/x_checks/x_checks.py`: log "FIP characteristic lines NOT recognised (ignored)" with count and examples when any appear (none in the Q4 file). | DONE | |
+| 3 | `tests/test_fip_classify.py` (3 tests). `version.py`: bump to `1.2.25`. | DONE | Independent regex oracle over all 773 blocks: accounts, excluded types and movement types agree for every X-Check. Old vs new on the real file: 33 blocks change (fixes above plus CON_ blocks); L019_00 now `P_VAL_PER(29201ff,...)`. Unit tests 69/0 and logic suites 78/22/26/50 pass. EXE not rebuilt. |
+| 4 | `test_data/generate_all_fixtures.py`: fixture FIP blocks used positional placeholders (`1 2 3 FS Account X`, `0 1 @2A@ Account Type 2`) that only the old position-based parser accepted. They now use the real line format (`|-FS Account @20@ X`, `|-FS Account @2A@ Account Type N`, `|-Movement Type @20@ M`). `xc_fip.txt` regenerated. | DONE | Test fixture only. |
+
+### v1.2.24 — FIP: "Various" line is a movement type, not an FS Account (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: the `Various @20@ H06 Disposal during ...` characteristic fell into the generic account branch, so its description word (`Disposal`, `Additions`) was taken as an extra FS Account (names such as `Disposalff`). New `_is_various_line`: the value at token[2] (`H06`) is now read as a movement type in both states. | DONE | Real Q4: S151_70 -> `VAL_YTD(S23030DEVARH06)=0ANDQU_YTD(S23090DEVARH06)=0`; S152_70 likewise with H65. |
+| 2 | `tests/test_fip_various.py` (1 test). `version.py`: bump to `1.2.24`. | DONE | Those two rows still mismatch: EBX groups both accounts into one `ff` variable (`S23030DEffVARH06`), FIP lists two separate variables - a genuine structural difference. EXE not rebuilt. |
+
+### v1.2.23 — FIP: Group Currency line no longer read as an FS Account (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/fip_extraction.py`: the `-Group Currency @20@ CHF` characteristic was not skipped, so its value (`CHF`) was taken as an extra FS Account (`CHFff...` in the variable name) alongside the real `FS Account` line. `_should_skip_line` now ignores Group Currency lines. | DONE | The FS Account value comes only from the `FS Account` rows. Only 9 blocks in the Q4 FIP file carry a Group Currency line. |
+| 2 | `tests/test_fip_group_currency.py` (1 test). `version.py`: bump to `1.2.23`. | DONE | Unit tests 65/0, logic suites 78/22/26/50 pass. Real Q4 FIP: AS602_60 and IR007_60 now `LSAS_11520excl.acc.type=2v600` / `LSOC_00010excl.acc.type=2v600`, matching EBX. EXE not rebuilt. |
+
+### v1.2.22 — EBX exclusion text goes before the version when there is no movement type (2026-12-15)
+
+| # | Change | Status | Notes |
+|---|--------|--------|-------|
+| 1 | `strategies/x_checks/ebx_extraction.py`: a variable with no sub assignment had no `Move-Pos`, so `excl.acc.type=N` was appended after the version (`LSAS_11520v600excl.acc.type=2`) while FIP has it before (`...excl.acc.type=2v600`). `Move-Pos` is now the end of the name before the version, so the exclusion text always precedes the version. | DONE | |
+| 2 | `tests/test_excl_before_version.py` (1 test). `version.py`: bump to `1.2.22`. | DONE | Unit tests 64/0, logic suites 78/22/26/50 pass. Real Q4: AS602_60 and IR007_60 now `LSAS_11520excl.acc.type=2v600`. The account text still differs (EBX `LSAS_11520`, FIP `CHFff`), a genuine difference. EXE not rebuilt. |
+
 ### v1.2.21 — Conditions: comparison is case-insensitive (2026-12-15)
 
 | # | Change | Status | Notes |

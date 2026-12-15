@@ -269,7 +269,17 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str], stats:
                     break
                 line += 1
         else:
-            returned_x_check = _get_x_check_information(x_check_block)
+            unknown_lines: list[str] = []
+            sanity: list = []
+            returned_x_check = _get_x_check_information(x_check_block, unknown_lines, sanity)
+            if sanity and stats is not None:
+                for kind, text in sanity:
+                    stats[f'sanity_{kind}'] = stats.get(f'sanity_{kind}', 0) + 1
+                    stats.setdefault(f'sanity_{kind}_examples', []).append(f"{current_x_check}: {text}")
+            if unknown_lines and stats is not None:
+                stats['unknown_lines'] = stats.get('unknown_lines', 0) + len(unknown_lines)
+                stats.setdefault('unknown_examples', []).extend(
+                    f"{current_x_check}: {u[:60]}" for u in unknown_lines[:2])
             counter = 0
             x_check_block = {}
             evaluate_x_check_block = False
@@ -304,7 +314,8 @@ def _parse_x_checks(clean_lines: dict[int, str], x_check_list: list[str], stats:
     return results
 
 
-def _get_x_check_information(x_check_block: dict) -> dict:
+def _get_x_check_information(x_check_block: dict, unknown: list | None = None,
+                             sanity: list | None = None) -> dict:
     """
     Parses a single X-Check block to extract Formula and Variables
     (with FS Accounts and Movement Types for each variable).
@@ -315,6 +326,7 @@ def _get_x_check_information(x_check_block: dict) -> dict:
     arr_fs_accounts  = []
     arr_movement_types = []
     arr_excl_account_types = []
+    arr_lines = []
 
     dict_all_data    = {'Formula': '', 'Variables': {}}
     dict_information = {'Variable': '', 'FSAccounts': [], 'MovementTypes': [], 'ExclAccountTypes': []}
@@ -352,91 +364,39 @@ def _get_x_check_information(x_check_block: dict) -> dict:
                 current = current
                 str_variables = current.replace(' |', '').replace(' ', '')
 
-        elif state == _ParseState.FS_ACCOUNT:
-            if 'Ass. / liab.category' in current:
-                # Value is on this same line at token[4]
-                arr_movement_types.append(_safe_split(current, 4))
-            elif 'Maturity' in _safe_split(current, 0):
-                # Value is on this same line at token[2]
-                arr_movement_types.append(_safe_split(current, 2))
-            elif current == _FS_ACCT_BREAK:
-                break
-            elif current == _BLOCK_END:
+        elif state in (_ParseState.FS_ACCOUNT, _ParseState.MOV_GENERAL):
+            if current == _FS_ACCT_BREAK:
+                if state == _ParseState.FS_ACCOUNT:
+                    break
+            elif current == _BLOCK_END or current == _BLANK_LINE:
                 dict_information['Variable'] = str_variables
                 dict_information['FSAccounts'] = arr_fs_accounts
                 dict_information['MovementTypes'] = arr_movement_types
                 dict_information['ExclAccountTypes'] = arr_excl_account_types
-                dict_all_data['Variables'][counter] = dict_information
-                counter += 1
-                arr_fs_accounts = []
-                arr_movement_types = []
-                arr_excl_account_types = []
-                dict_information = {'Variable': '', 'FSAccounts': [], 'MovementTypes': [], 'ExclAccountTypes': []}
-                break
-            elif 'Movement Type' not in current:
-                if current == _BLANK_LINE:
-                    dict_information['Variable'] = str_variables
-                    dict_information['FSAccounts'] = arr_fs_accounts
-                    dict_information['MovementTypes'] = arr_movement_types
-                    dict_information['ExclAccountTypes'] = arr_excl_account_types
-                    dict_all_data['Variables'][counter] = dict_information
-                    counter += 1
-                    arr_fs_accounts = []
-                    arr_movement_types = []
-                    arr_excl_account_types = []
-                    dict_information = {'Variable': '', 'FSAccounts': [], 'MovementTypes': [], 'ExclAccountTypes': []}
-                    state = _ParseState.VARIABLE
-                else:
-                    if _should_skip_line(current):
-                        continue
-                    if current != _SEGMENT_END:
-                        if _safe_split(current, 3) == 'FS' or _safe_split(current, 3) == 'Business':
-                            arr_fs_accounts.append(_safe_split(current, 5))
-                        elif _safe_split(current, 2) == '@2A@' and _safe_split(current, 4) == 'Type':
-                            arr_excl_account_types.append(_safe_split(current, 5))
-                        elif _safe_split(current, 3) == 'Account' or '@' in _safe_split(current, 3):
-                            continue
-                        elif 'Rev./Exp.' in _safe_split(current, 0):
-                            arr_fs_accounts.append(_safe_split(current, 2))
-                        else:
-                            arr_fs_accounts.append(
-                                _safe_split(current, 3)
-                            )
-            else:
-                # The 'Movement Type' header line itself contains the first value at token[3]
-                if not _should_skip_line(current) and current != _SEGMENT_END:
-                    arr_movement_types.append(_safe_split(current, 3))
-                state = _ParseState.MOV_GENERAL
-
-        elif state == _ParseState.MOV_GENERAL:
-            if _should_skip_line(current):
-                continue
-            elif current == _BLOCK_END:
-                dict_information['Variable'] = str_variables
-                dict_information['FSAccounts'] = arr_fs_accounts
-                dict_information['MovementTypes'] = arr_movement_types
-                dict_information['ExclAccountTypes'] = arr_excl_account_types
+                dict_information['Lines'] = arr_lines
                 dict_all_data['Variables'][counter] = dict_information
                 counter += 1
                 dict_information = {'Variable': '', 'FSAccounts': [], 'MovementTypes': [], 'ExclAccountTypes': []}
                 arr_fs_accounts = []
                 arr_movement_types = []
                 arr_excl_account_types = []
-                break
-            elif current == _BLANK_LINE:
-                dict_information['Variable'] = str_variables
-                dict_information['FSAccounts'] = arr_fs_accounts
-                dict_information['MovementTypes'] = arr_movement_types
-                dict_information['ExclAccountTypes'] = arr_excl_account_types
-                dict_all_data['Variables'][counter] = dict_information
-                counter += 1
-                dict_information = {'Variable': '', 'FSAccounts': [], 'MovementTypes': [], 'ExclAccountTypes': []}
-                arr_fs_accounts = []
-                arr_movement_types = []
-                arr_excl_account_types = []
+                arr_lines = []
+                if current == _BLOCK_END:
+                    break
                 state = _ParseState.VARIABLE
-            elif current != _SEGMENT_END:
-                arr_movement_types.append(_safe_split(current, 3))
+            else:
+                kind, value = _classify_line(current)
+                if kind != 'none':
+                    arr_lines.append(current)
+                if kind == 'account':
+                    arr_fs_accounts.append(value)
+                elif kind == 'excl':
+                    arr_excl_account_types.append(value)
+                elif kind == 'movement':
+                    arr_movement_types.append(value)
+                    state = _ParseState.MOV_GENERAL
+                elif kind == 'unknown' and unknown is not None:
+                    unknown.append(current)
 
     # Save any variable still in progress if the block ended without an explicit break
     if state in (_ParseState.FS_ACCOUNT, _ParseState.MOV_GENERAL) and arr_fs_accounts:
@@ -444,10 +404,114 @@ def _get_x_check_information(x_check_block: dict) -> dict:
         dict_information['FSAccounts'] = arr_fs_accounts
         dict_information['MovementTypes'] = arr_movement_types
         dict_information['ExclAccountTypes'] = arr_excl_account_types
+        dict_information['Lines'] = arr_lines
         dict_all_data['Variables'][counter] = dict_information
 
     dict_all_data['Formula'] = str_formula
+    for var_data in dict_all_data['Variables'].values():
+        _verify_against_formula(var_data, str_formula, sanity)
     return dict_all_data
+
+
+# Characteristic lines that carry no information for variable naming. Anything NOT listed here
+# or handled in _classify_line is reported as 'unknown' (never silently read as an account).
+_IGNORED_CHARACTERISTICS = {
+    'Segment', 'Doc Type', 'GAAP', 'Version', 'Reporting Unit', 'Posting Level',
+    'Posting period', 'Group Currency', 'Line of Business', 'Partner Unit', 'ConsGroup',
+}
+_MOVEMENT_CHARACTERISTICS = {'Movement Type', 'Maturity', 'Ass. / liab.category', 'Various'}
+_CHARACTERISTIC_RE = re.compile(r'^\|?-?\s*(?P<name>.+?)\s+(?P<attr>@[0-9A-Za-z]{2}@)\s*(?P<rest>.*?)\s*\|?\s*$')
+
+
+def _classify_line(line: str) -> tuple[str, str]:
+    """
+    Classifies one characteristic line of a variable by its characteristic NAME (never by
+    token position alone) and returns (kind, value):
+      'account'  - FS Account value  ('FS Account @20@ 16001 ...' or '@6Z@ FS Account X ...')
+      'excl'     - excluded account type ('FS Account @2A@ Account Type 2 ...')
+      'movement' - Movement Type / Maturity / Ass. / liab.category / Various value
+      'ignored'  - a known characteristic that does not affect variable names
+      'none'     - not a characteristic line at all
+      'unknown'  - a characteristic line this parser does not know (reported, not used)
+    """
+    m = _CHARACTERISTIC_RE.match(line)
+    if not m:
+        return 'none', ''
+    name, attr, rest = m.group('name').strip(), m.group('attr'), m.group('rest').split()
+    if name == 'FS Account':
+        if attr == '@20@' and rest:
+            return 'account', rest[0]
+        if attr == '@6Z@' and len(rest) >= 3 and rest[:2] == ['FS', 'Account']:
+            return 'account', rest[2]
+        if attr == '@6Z@' and len(rest) >= 3 and rest[:2] == ['Business', 'Account']:
+            return 'account', rest[2]
+        if attr == '@2A@' and len(rest) >= 3 and rest[:2] == ['Account', 'Type']:
+            return 'excl', rest[2]
+        return 'unknown', ''
+    if name in _MOVEMENT_CHARACTERISTICS:
+        return ('movement', rest[0]) if attr == '@20@' and rest else ('unknown', '')
+    if name in _IGNORED_CHARACTERISTICS:
+        return 'ignored', ''
+    return 'unknown', ''
+
+
+_NOT_AN_ACCOUNT = {'FS', 'Account', 'Business', 'Type', 'Movement', 'Segment', 'Various', 'Maturity'}
+_TYPED_MOVE_RE = re.compile(r'(?:ToM|TOM|MAT|ALC|REX|VAR|VLT|GRC)([A-Z0-9]{2,4})')
+
+
+def _in_formula(token: str, formula_lower: str) -> bool:
+    """True when `token` appears in the formula (typed names may add a GAAP prefix, e.g. SLST)."""
+    return bool(token) and token.lower() in formula_lower
+
+
+def _verify_against_formula(var_data: dict, formula: str, sanity: list | None) -> None:
+    """
+    Sanity check (REPORT ONLY - selections are never changed): every FS Account / Movement
+    Type picked for a variable should be consistent with the Formula String.
+      * Accounts: at least one selected account must appear in the formula (a variable
+        grouped with 'ff' only names its first account, so not every account is expected).
+      * Movement types: when the typed name carries a movement code (ToM014, MAT705, ...)
+        that code must be among the selected movement types.
+    Anything that cannot be confirmed is appended to `sanity` as ('unverified', text),
+    naming a candidate found in the variable's own lines where there is one.
+    """
+    f = formula.lower()
+    name = var_data.get('Variable', '')
+    lines = var_data.get('Lines', [])
+    accounts = [a for a in var_data.get('FSAccounts', []) if a]
+
+    if accounts and not any(_in_formula(a, f) for a in accounts):
+        found = []
+        for line in lines:
+            for tok in re.findall(r'[A-Za-z0-9_]{3,}', line):
+                if (tok not in _NOT_AN_ACCOUNT and any(c.isdigit() for c in tok) and tok not in found
+                        and _classify_line(line)[0] in ('account', 'unknown')
+                        and _in_formula(tok, f)):
+                    found.append(tok)
+        if sanity is not None:
+            hint = f"; candidate in its lines: {','.join(found[:3])}" if found else ''
+            sanity.append(('unverified', f"{name}: accounts {','.join(accounts[:3])} not in formula{hint}"))
+
+    movements = var_data.get('MovementTypes', [])
+    for code in _TYPED_MOVE_RE.findall(name.replace('ff', '')):
+        if code.lower() in (m.lower() for m in movements):
+            continue
+        hit = any(tok.lower() == code.lower() for line in lines
+                  for tok in re.findall(r'[A-Za-z0-9_]{2,}', line))
+        if sanity is not None:
+            where = 'present in its lines' if hit else 'not in its lines'
+            sanity.append(('unverified', f"{name}: movement {code} typed in name but not selected ({where})"))
+
+
+def _is_various_line(line: str) -> bool:
+    """True for a 'Various' characteristic line (value at token[2], description after it)."""
+    return line.replace('|', ' ').replace('-', ' ').split()[:1] == ['Various']
+
+
+def _various_value(line: str) -> str:
+    """Value of a 'Various' line: the token after 'Various' and its '@20@' marker."""
+    tokens = line.replace('|', ' ').replace('-', ' ').split()
+    return tokens[2] if len(tokens) > 2 else ''
 
 
 def _should_skip_line(line: str) -> bool:
@@ -459,6 +523,7 @@ def _should_skip_line(line: str) -> bool:
         _safe_split(line, 0).__contains__('Version') or
         _safe_split(line, 0).__contains__('GAAP') or
         'Posting Level' in line or
+        line.replace('|', ' ').replace('-', ' ', 1).split()[:2] == ['Group', 'Currency'] or
         'Doc Type' in line or
         'Line of Business' in line
     )
